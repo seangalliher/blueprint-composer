@@ -1,11 +1,16 @@
 ---
 title: Link reusable finance definitions to process templates
-status: Proposed
+status: Accepted
 ---
 
 # AD-0071 · Finance choices in a company template
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob bba07368b81d3b5402a48d93a87711835e54afcd
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: The finance template carries four shared definitions. This limit covers the first slice, not the direction in AD-0124. AD-0123 describes the wider foundation.
 - Delivery status: Proposed for #117 and #122
 - Dependencies: AD-0069, AD-0070, the strict finance template and local company drafts
 

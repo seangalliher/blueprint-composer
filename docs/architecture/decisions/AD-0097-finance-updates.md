@@ -1,11 +1,16 @@
 ---
 title: Review parent Finance updates in each company
-status: Proposed
+status: Accepted
 ---
 
 # AD-0097 · Compare incoming rules with a company’s local decisions
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 1b4fd082cdb47ae2ad4d99de09b61d66f47c4f97
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: Read "version two" as version two or later, so the version three files from AD-0095 can be reviewed too.
 - Delivery status: Proposed for #138
 - Dependencies: AD-0095 and AD-0096
 

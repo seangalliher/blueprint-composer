@@ -1,11 +1,16 @@
 ---
 title: Replay structured Word and PDF evidence locally
-status: Proposed
+status: Accepted
 ---
 
 # AD-0037 · Structured local source evidence
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob c2aec22a9ef0931722fdac79d254a8472eb3f653
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: The privacy rule for case rows stands. #225 may use process history only within it, such as from summaries the owner has reviewed.
 - Delivery status: Document import and replay under #9
 - Dependencies: Local document extraction, source schemas and blueprint storage
 

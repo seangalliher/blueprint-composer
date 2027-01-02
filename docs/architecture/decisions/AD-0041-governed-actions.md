@@ -1,11 +1,16 @@
 ---
 title: Keep business extensions above the ERP core
-status: Proposed
+status: Accepted
 ---
 
 # AD-0041 · Govern business actions at the system of record
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 50d53d9a9eabb9f8b10034d56f570dad22f2c148
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: The first nested case allows one read-only step. This limit covers the first slice, not the direction in AD-0124.
 - Delivery status: Design guidance and read-only inspection under #121
 - Dependencies: AD-0040, company-specific process revisions, #115 and #117
 

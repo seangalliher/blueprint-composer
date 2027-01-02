@@ -1,11 +1,16 @@
 ---
 title: Replay enterprise design relationships and company names
-status: Proposed
+status: Accepted
 ---
 
 # AD-0101 · Enterprise structure history
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob f921ae8595e57b0f857cb7824551c674d4972f59
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: History should still show a company that has been sold or closed. #141 tracks this.
 - Delivery status: Proposed for #141
 - Dependencies: Local directory, ownership_history and AD-0086
 

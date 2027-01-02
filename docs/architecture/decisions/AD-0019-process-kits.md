@@ -1,15 +1,20 @@
 ---
 title: AD-0019 Process Kits
 description: A process kit is a meal kit for one business process, with the prompts, skills, evidence, cost and value that Copilot Cowork needs to perform it.
-status: Proposed
+status: Accepted
 ms.date: 2026-12-18
 ---
 
 # AD-0019: Process Kits
 
-- Status: Proposed (awaiting accountable human acceptance)
+- Status: Accepted
 - Priority: P1
 - Human decision owner: Sean Galliher (@seangalliher)
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 7725bbb14d10bbcf65ae1213b7facb6cc38660ed
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: A kit covers one process. Company, component and enterprise blueprints have their own work in #230 and #231.
 - Delivery status: Local kit, sample cases, reviewed skills, standalone Cookbook drafts and skills-only plugin downloads implemented for #8. External publication and installation remain manual.
 - Dependencies: AD-0018 business skills; AD-0008 interoperable process packs; AD-0011 process economics and scenarios
 

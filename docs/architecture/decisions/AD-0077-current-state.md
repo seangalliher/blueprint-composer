@@ -1,11 +1,16 @@
 ---
 title: Reconstruct a company model from existing systems
-status: Proposed
+status: Accepted
 ---
 
 # AD-0077 · Current-state blueprints
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 3973e8f17ebcc4f94e00ec955aecfdb78bc0d870
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: Discovery reads one chosen workflow at a time. This limit covers the first slice, not the direction in AD-0124.
 - Delivery status: Proposed for #135
 - Dependencies: AD-0010, AD-0076, Studio observer and automation import validation
 

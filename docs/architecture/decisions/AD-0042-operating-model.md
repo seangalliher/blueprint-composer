@@ -1,11 +1,15 @@
 ---
 title: Operating model lifecycle across scopes
-status: Proposed
+status: Accepted
 ---
 
 # AD-0042 · Evolve a running business
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 1e65e7c21ce7d476a8beaa97f52de9e6531299c4
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
 - Delivery status: Local manual operating history and change plan comparisons.
 - Dependencies: [group model](AD-0040-group-model.md) and [governed actions](AD-0041-governed-actions.md).
 

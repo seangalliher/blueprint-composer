@@ -1,11 +1,16 @@
 ---
 title: Start a company before adopting any process
-status: Proposed
+status: Accepted
 ---
 
 # AD-0123 · Start a company before adopting any process
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob a962b2e93d26887283179b865e3fa3f78a7d8d04
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: Broader coverage is the direction. #229 extends the foundation to Supply Chain Management. Accepting this record authorizes no write to Finance.
 - Delivery status: Local review branch for #168
 - Dependencies: AD-0098, AD-0047 and the Finance setup plan
 

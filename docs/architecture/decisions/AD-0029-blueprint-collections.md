@@ -1,11 +1,16 @@
 ---
 title: Unified Blueprint Composer collections
-status: Proposed
+status: Accepted
 ---
 
 # AD-0029 · Unified Blueprint Composer collections
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob d75736d9a5d9d73d86575c8ba70d90a85420b89a
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: A collection holds one process. This limit covers the first slice, not the direction in AD-0124. #230 covers single components and #231 covers whole enterprises.
 - Delivery status: In progress
 - Dependencies: AD-0027, AD-0028
 

@@ -1,11 +1,16 @@
 ---
 title: Review a scoped company model before local adoption
-status: Proposed
+status: Accepted
 ---
 
 # AD-0116 · Scoped local adoption
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob ead0a48bb0d0dd70146265b6cf0dc963443f06e3
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: Parts can be adopted from the sample company, and standalone assets stay as references. This limit covers the first slice, not the direction in AD-0124. #230 tracks adopting and sharing single components.
 - Delivery status: Proposed under #154
 - Dependencies: AD-0114, AD-0115
 
