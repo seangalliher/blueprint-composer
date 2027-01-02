@@ -396,10 +396,21 @@ const createContract=z.object({
 export class UnconfirmedCreation extends Error {
   constructor(readonly failure:CreationFailure){super()}
 }
-const acknowledgement=z.strictObject({SessionId:z.guid().optional(),Success:z.literal(true).optional(),Result:z.strictObject({
-  SuccessCount:z.literal(1),Errors:z.array(z.unknown()).max(0).optional(),
+// Finance can return a batch summary even when we submit exactly one entity.
+// Accept either the compact result or all three matching batch fields.
+const creationResult=z.strictObject({
+  OperationType:z.literal('Create').optional(),
+  TotalRequests:z.literal(1).optional(),
+  SuccessCount:z.literal(1),
+  FailureCount:z.literal(0).optional(),
+  Errors:z.array(z.unknown()).max(0).optional(),
   DeepLinks:z.array(citation).max(1).optional(),
-})})
+}).refine(({OperationType,TotalRequests,FailureCount})=>
+  (OperationType===undefined && TotalRequests===undefined && FailureCount===undefined) ||
+  (OperationType==='Create' && TotalRequests===1 && FailureCount===0))
+const acknowledgement=z.strictObject({
+  SessionId:z.guid().optional(),Success:z.literal(true).optional(),Result:creationResult,
+})
 function verifyCreationReply(result:unknown){
   if(z.object({isError:z.literal(true)}).safeParse(result).success)throw new UnconfirmedCreation('tool')
   let raw:unknown
@@ -410,7 +421,8 @@ function verifyCreationReply(result:unknown){
   if(outer==='Success')throw new UnconfirmedCreation('success')
   if(outer==='SessionId')throw new UnconfirmedCreation('session')
   if(outer==='Result'){
-    if(inner==='SuccessCount')throw new UnconfirmedCreation('count')
+    if(inner==='SuccessCount'||inner==='TotalRequests'||inner==='FailureCount')throw new UnconfirmedCreation('count')
+    if(inner==='OperationType'||code==='custom')throw new UnconfirmedCreation('metadata')
     if(inner==='Errors')throw new UnconfirmedCreation('errors')
     if(inner==='DeepLinks')throw new UnconfirmedCreation('citations')
   }

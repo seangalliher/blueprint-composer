@@ -61,6 +61,18 @@ function fixture(mode='ok',initial?:Attempt,onCreate?:()=>void){
       if(mode==='tool')return response({isError:true,content:[{type:'text',text:'private message'}]})
       if(mode==='malformed')return response({content:[{type:'text',text:'private text'}]})
       if(mode==='rpc')return Response.json({jsonrpc:'2.0',id,error:{message:'private message'}})
+      if(mode.startsWith('batch'))return response({content:[{type:'text',text:JSON.stringify({
+        SessionId:randomUUID(),
+        Result:{
+          OperationType:mode==='batch other'?'Update':mode==='batch missing operation'?undefined:'Create',
+          TotalRequests:mode==='batch multiple'?2:mode==='batch missing total'?undefined:1,
+          SuccessCount:mode==='batch empty'?0:1,
+          FailureCount:mode==='batch failed'?1:mode==='batch missing failures'?undefined:0,
+          ...(mode==='batch warning'?{Warning:'private warning'}:{}),
+          ...(mode==='batch error'?{Errors:['private error']}:{}),
+          ...(mode==='batch citation'?{DeepLinks:[{Url:'https://example.invalid',Label:'Example'}]}:{}),
+        },
+      })}]})
       if(mode.startsWith('metadata'))return response({content:[{type:'text',text:JSON.stringify({
         SessionId:mode==='metadata invalid'?'invalid':randomUUID(),
         Result:{SuccessCount:mode==='metadata count'?0:1,Errors:mode==='metadata error'?['failed']:[],
@@ -176,6 +188,9 @@ it.each(['slow','timeout'])('bounds the single submission independently of prefl
 it.each([
   ['lost','transport'],['tool','tool'],['malformed','response'],['rpc','protocol'],['save failure','receipt'],
   ['metadata link','citations'],['metadata warning','metadata'],['metadata count','count'],
+  ['batch other','metadata'],['batch multiple','count'],['batch failed','count'],['batch empty','count'],
+  ['batch missing operation','metadata'],['batch missing total','metadata'],['batch missing failures','metadata'],
+  ['batch warning','metadata'],['batch error','errors'],
   ['metadata invalid','session'],['metadata error','errors'],
 ])('retains only a fixed category after an uncertain submission · %s',async(mode,failure)=>{
   const f=fixture(mode)
@@ -189,6 +204,16 @@ it.each([
   expect(reopened.approval).toBeUndefined()
   expect(reopened.plan.attempt).toEqual(receipt)
   expect(JSON.stringify([value,reopened])).not.toContain('private')
+  expect(f.state().writes).toBe(1)
+})
+it.each(['batch','batch citation'])('confirms a complete one-record create summary only after exact readback · %s',async mode=>{
+  const f=fixture(mode)
+  f.permit()
+  const {approval,id}=await f.preview()
+  const result=await f.run({action:'create',approval,id,code:scope.entity,ownerConfirmed:true})
+  expect(result.state).toBe('created')
+  expect(f.state().saved?.state).toBe('confirmed')
+  expect((await f.preview()).approval).toBeUndefined()
   expect(f.state().writes).toBe(1)
 })
 it.each(['metadata','metadata count','metadata error','metadata warning','metadata invalid'])('requires a full acknowledgement despite citations · %s',async mode=>{
