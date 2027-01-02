@@ -7,7 +7,7 @@ import type { DeviceCodeRequest } from '@azure/msal-node'
 import { invoiceKeys, directReceipt, type DirectReceipt, registration, type Registration, type ErpResult } from '../src/domain/erp-mcp.js'
 import { ledgerScope, type LedgerScope } from '../src/domain/ledger-check.js'
 import { creationScope, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
-import { FinanceReadTimeout, FinanceUnavailable, checkInvoiceCollisions, reviewInvoiceRecords, readPrerequisites, readVisibility, compareFinance, inspectCreation, inspectLedger } from './erp-read.js'
+import { PrerequisiteFailure, FinanceReadTimeout, FinanceUnavailable, checkInvoiceCollisions, reviewInvoiceRecords, readPrerequisites, readVisibility, compareFinance, inspectCreation, inspectLedger } from './erp-read.js'
 
 const scope = ledgerScope.refine(s=>s.preflight || s.afterSetup)
 type Creation={
@@ -270,6 +270,7 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
       return fresh ? {state:'checked',visible,checkedAt:new Date().toISOString()} : stopped(stale)
     } catch (error) {
       end(job)
+      if (cmd.action==='prerequisites' && error instanceof PrerequisiteFailure) return stopped(error.message)
       if (error instanceof FinanceReadTimeout)
         return stopped('Finance did not finish the prerequisite check within 90 seconds. No result was verified. No changes were submitted.')
       if (error instanceof FinanceUnavailable)

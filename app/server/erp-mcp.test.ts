@@ -59,6 +59,32 @@ describe('one-use Finance session',()=>{
     expect(references).toHaveBeenCalledTimes(2)
     expect(lookup).not.toHaveBeenCalled()
   })
+  it.each([
+    [1,'starting the connection (HTTP 403)'],
+    [2,'checking the read tool definition'],
+    [3,'checking the result format for Legal entity'],
+    [4,'validating the returned key for Company ledger'],
+  ] as const)('identifies a stopped prerequisite at RPC %i without exposing the response',async(fail,expected)=>{
+    const calls:number[]=[]
+    const send:typeof fetch=async(url,options)=>{
+      const {id}=JSON.parse(String(options?.body))
+      calls.push(id??0)
+      if(id===1 && fail===1)return new Response('private details',{status:403})
+      if(id===2 && fail===2)return transport([],false,false).send(url,options)
+      if(id===3 && fail===3)return transport([],false,true,{private:'private details'}).send(url,options)
+      return transport(id===4?[{LegalEntityId:'private details'}]:[]).send(url,options)
+    }
+    const {run,start}=fixture(account,(t,s,k,a,v)=>readPrerequisites(t,s,k,a,v,send))
+    const id=await start()
+    const review=await run({action:'status',id})
+    if(review.state!=='confirm')throw Error()
+    const request={action:'prerequisites',id,confirmation:review.confirmation}
+    const result=await run(request)
+    expect(result).toEqual({state:'stopped',reason:expect.stringContaining(expected)})
+    expect(JSON.stringify(result)).not.toMatch(/private|test-secret|NW02|SELECT|observed/i)
+    expect((await run(request)).state).toBe('stopped')
+    expect(calls).toEqual([1,0,2,3,4].slice(0,fail===1?1:fail+1))
+  })
   it('stops on timeout without retrying or reporting invisible keys',async()=>{
     const send=vi.fn(async()=>{throw new DOMException('private error','TimeoutError')})
     const {run,start}=fixture(account,(t,s,k,a,v)=>readPrerequisites(t,s,k,a,v,send))
