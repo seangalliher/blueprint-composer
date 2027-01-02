@@ -31,7 +31,7 @@ type Props={
   refresh:()=>void
 }
 type Entry={title:string;source:string;info:string;company?:string;item?:string;process?:string}
-type Section=ModelItem & {items:Entry[]}
+type Section=ModelItem & {items:Entry[];groups?:Section[]}
 
 export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans,open,home,structure,utility,refresh}:Props){
   const companies=directory.companies
@@ -69,8 +69,12 @@ export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans
     const objectives:Entry[]=[]
     const capabilities:Entry[]=[]
     const processes:Entry[]=[]
-    const participants:Entry[]=[]
-    const tools:Entry[]=[]
+    const directories=types.filter(([,key])=>key!=='All').map(([title,key,icon])=>({
+      key:'type:'+key,title,icon,lens:key,items:[] as Entry[],
+    }))
+    function grouped(key:string,title:string,icon:typeof Workflow,groups:Section[]):Section{
+      return {key,title,icon,groups,items:groups.flatMap(group=>group.items)}
+    }
     const systems:Entry[]=[]
     const outcomes:Entry[]=[]
     const goals=(model:NonNullable<EnterpriseIndex['direction']>,source:string,company?:string)=>{
@@ -97,11 +101,9 @@ export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans
         outcomes.push({...base,title:p.outcome.metric,info:'Success measure · '+p.name,item:'outcome:'+p.id})
       }
       const objects=Array.from(companyIndex(c,local,blueprints,plans,origins,assets.items).objects.values())
-      for(const [title,key] of types){
-        if(key==='All')continue
-        const list=key==='People'||key==='Agents'?participants:tools
-        for(const o of matchingObjects(objects,key))list.push({...base,title:o.title,item:'object:'+o.id,
-          info:title+' · '+[...new Set(o.uses.map(u=>u.entry.p.name))].join(', ')})
+      for(const group of directories){
+        for(const o of matchingObjects(objects,group.lens))group.items.push({...base,title:o.title,item:'object:'+o.id,
+          info:group.title+' · '+[...new Set(o.uses.map(u=>u.entry.p.name))].join(', ')})
       }
     }
     const result:Section[]=[
@@ -109,8 +111,8 @@ export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans
       {key:'goals',title:'Objectives and OKRs',icon:Target,items:objectives},
       {key:'capabilities',title:'Business capabilities',icon:Boxes,items:capabilities},
       {key:'processes',title:'Business processes',icon:Network,items:processes},
-      {key:'participants',title:'People and agents',icon:Users,items:participants},
-      {key:'tools',title:'Workflows, apps and skills',icon:Workflow,items:tools},
+      grouped('participants','People and agents',Users,directories.filter(d=>d.lens==='People'||d.lens==='Agents')),
+      grouped('tools','Workflows, apps and skills',Workflow,directories.filter(d=>d.lens!=='People'&&d.lens!=='Agents')),
       {key:'core',title:'Core business systems',icon:Building2,items:systems},
       {key:'performance',title:'Performance and outcomes',icon:ChartNoAxesCombined,items:outcomes},
     ]
@@ -130,15 +132,21 @@ export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans
   }
   const root:ModelItem={key:'enterprise',title:'Enterprise structure',icon:Network,note:String(companies.length),children}
   const entries=new Map<string,Entry>()
-  const identity=(key:string,entry:Entry)=>key+':'+JSON.stringify([entry.company,entry.item,entry.process])
-  const tree=[root,...sections.map(section=>{
-    const items=section.items.map(entry=>{
+  const identity=(key:string,entry:Entry)=>(key.startsWith('type:')?'object':key)+':'+JSON.stringify([entry.company,entry.item,entry.process])
+  const owners=new Map<string,Section>()
+  const parents=new Map<string,Section>()
+  function branch(section:Section,parent?:Section):ModelItem{
+    owners.set(section.key,section)
+    if(parent)parents.set(section.key,parent)
+    const children=section.groups?.map(group=>branch(group,section)) ?? section.items.map(entry=>{
       const key=identity(section.key,entry)
       entries.set(key,entry)
-      return {key,title:entry.title,note:entry.source}
+      owners.set(key,section)
+      return {key,title:entry.title,note:entry.source,icon:parent?section.icon:undefined}
     })
-    return {...section,note:String(items.length),children:items}
-  })]
+    return {...section,note:String(section.items.length),children}
+  }
+  const tree=[root,...sections.map(section=>branch(section))]
   const filter=(items:ModelItem[]):ModelItem[]=>items.flatMap(node=>{
     if(matches([node.title,node.note,entityCodes.get(node.key),entries.get(node.key)?.info].filter(Boolean).join(' ')))return [node]
     const nested=filter(node.children??[])
@@ -146,7 +154,9 @@ export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans
   })
   const active=findItem(tree,selected)??root
   const selectedId=active.key.startsWith('peer:')?active.key.slice(5):''
-  const section=sections.find(s=>active.key===s.key||active.key.startsWith(s.key+':'))
+  const section=owners.get(active.key)
+  const parent=section && parents.get(section.key)
+  const Icon=parent && section?.icon
   const entry=entries.get(active.key)
   const choose=(node:ModelItem)=>{pick(node.key);show(n=>n+1);search('')}
   useEffect(()=>{
@@ -174,6 +184,7 @@ export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans
       <div className="desk-canvas" data-focus-item={active.key}>
         <div className="desk-path" role="group" aria-label="Canvas selection">
           {selectedId && <><button onClick={()=>choose(root)}>Enterprise structure</button><ArrowRight/></>}
+          {parent && <><button onClick={()=>choose(parent)}>{parent.title}</button><ArrowRight/></>}
           {entry && section && <><button onClick={()=>choose(section)}>{section.title}</button><ArrowRight/></>}
           <span>{active.title}</span>
         </div>
@@ -182,10 +193,16 @@ export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans
           {assets.failed && <p>Existing asset links unavailable.</p>}
           {section.key==='performance' && <EnterpriseReports directory={directory} records={records} scope="enterprise" count={companies.length} navigate={(id,_,process)=>open(id,undefined,process)}/>}
           {!data && !error && <p role="status">Reading enterprise plans…</p>}
-          {data && !error && !section.items.length && <p>No {section.title.toLowerCase()} recorded yet.</p>}
-          {section.items.map((row,i)=><button key={identity(section.key,row)} aria-pressed={entry===row} onClick={()=>choose(tree.find(n=>n.key===section.key)!.children![i])}>
-            <small>{row.source}</small><strong>{row.title}</strong><span>{row.info}</span>
-          </button>)}
+          {data && !error && !section.groups && !section.items.length && <p>No {section.title.toLowerCase()} recorded yet.</p>}
+          {section.groups ? section.groups.map(group=>
+            <button key={group.key} onClick={()=>choose(group)}>
+              <strong>{group.icon && <group.icon/>}{group.title} · {group.items.length}</strong>
+            </button>) : section.items.map(row=>{
+            const key=identity(section.key,row)
+            return <button key={key} aria-pressed={entry===row} onClick={()=>choose({key,title:row.title})}>
+              <small>{row.source}</small><strong>{Icon && <Icon/>}{row.title}</strong><span>{row.info}</span>
+            </button>
+          })}
         </div>}
       </div>
       <section className="desk-overview" aria-label="Selection details">
