@@ -14,6 +14,10 @@ import { seedScenario } from '../src/domain/recovery.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { extractLocalBlueprint, updateBlueprintPersistence, updateProcessNode } from '../src/ui/workbench.js'
 import * as finance from './erp-mcp.js'
+import type { ErpResult } from '../src/domain/erp-mcp.js'
+import { prerequisiteSession } from './test-support/prerequisite-session.js'
+import { ledgerSelection } from '../src/domain/ledger-check.js'
+import type { CompanyView } from '../src/domain/company-design.js'
 import { createApp, type AppRuntime } from './app.js'
 import type { BlueprintGenerator } from './generator.js'
 import { probeStudioDraftAccess, StudioDraftTarget, type StudioAuthor } from './studio-author.js'
@@ -49,11 +53,13 @@ describe('local Express API', () => {
     rmSync(directory, { recursive: true, force: true })
   })
 
-  async function startTestBackend(TEST_ONLY_generator?: BlueprintGenerator, env: NodeJS.ProcessEnv = {}, studioAuthor?: StudioAuthor) {
+  async function startTestBackend(TEST_ONLY_generator?: BlueprintGenerator, env: NodeJS.ProcessEnv = {}, studioAuthor?: StudioAuthor,
+    testSession?: typeof prerequisiteSession) {
     const runtime = createApp(realDomainServices, {
       dataDirectory: directory,
       env: TEST_ONLY_generator ? { COPILOT_GENERATOR_URL: TEST_WORKFLOW_URL, ...env } : env,
       ...(TEST_ONLY_generator ? { TEST_ONLY: { generator: TEST_ONLY_generator, cleanupMs: 25, studioAuthor } } : {}),
+      ...(testSession ? { TEST_ONLY: { prerequisiteSession: testSession } } : {}),
     })
     runtimes.push(runtime)
     const server = createServer(runtime.app)
@@ -79,6 +85,43 @@ describe('local Express API', () => {
     })
     return { runtime, server, send }
   }
+
+  it('isolates Finance test sign-in and still requires a new review for each prerequisite request', async () => {
+    const target = {host:'demo.operations.dynamics.com', companyId:'DAT', sandbox:true,
+      tenantId:crypto.randomUUID(), clientId:crypto.randomUUID(), environment:crypto.randomUUID()}
+    const login = vi.fn(async () => ({username:'test@example.invalid', tenant:target.tenantId,
+      token:'fake-secret', expiresAt:Date.now() + 3_600_000}))
+    const read = vi.fn(async () => ({companyVisible:false, ledgerVisible:false, currency:true, calendar:true, ledger:true}))
+    const {send} = await startTestBackend(undefined, {PBC_DESKTOP:'1', PORT:'48995', PBC_DEV_ORIGINS:''}, undefined,
+      (select, load, shutdown) => prerequisiteSession(select, load, shutdown, login, read))
+    const headers = {Origin:'http://127.0.0.1:48995'}
+    const company = {name:'North', entity:'NW02', country:'US', owner:'Controller', currency:'USD',
+      calendar:'Fiscal', ledger:'Shared', paths:['Record to report'], id:'core-finance', version:1}
+    await send('/api/finance/mapping','POST',{action:'save', target, approved:true},headers)
+    const saved = await send('/api/company-blueprints/core-finance/mapped','POST',{target, company},headers)
+    const view = await send('/api/company-design/' + (saved.data as {id:string}).id)
+    const scope = ledgerSelection(view.data as CompanyView)
+    const post = async (command: object) => {
+      const result = await send('/api/erp-mcp','POST',command,headers)
+      expect(result.headers['cache-control']).toBe('no-store')
+      expect(result.text).not.toContain('fake-secret')
+      return result.data as ErpResult
+    }
+    for (let i = 0; i < 2; i++) {
+      const review = await post({action:'prepare', scope})
+      if (review.state !== 'review') throw Error()
+      const wait = await post({action:'connect', scope, key:review.key})
+      if (wait.state !== 'waiting') throw Error()
+      const ready = await post({action:'status', id:wait.id})
+      if (ready.state !== 'confirm') throw Error()
+      expect(read).toHaveBeenCalledTimes(i)
+      const command = {action:'prerequisites', id:wait.id, confirmation:ready.confirmation}
+      expect((await post(command)).state).toBe('references')
+      expect((await post(command)).state).toBe('stopped')
+    }
+    expect(login).toHaveBeenCalledOnce()
+    expect(read).toHaveBeenCalledTimes(2)
+  })
 
   it('keeps a single slow Finance prerequisite response open past the desktop idle limit', async () => {
     const check = vi.fn(async () => {
