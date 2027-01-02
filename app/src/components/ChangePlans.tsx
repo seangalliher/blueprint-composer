@@ -4,9 +4,9 @@ import { useState } from 'react'
 import { processComparison, type ProcessScope } from '../domain/operating-history'
 import { ImpactOrigin } from './OperatingImpact'
 import { OperatingHistory } from './OperatingHistory'
-import { CopyPlus } from 'lucide-react'
+import { ArrowRight, CopyPlus } from 'lucide-react'
 import { DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS as rates } from '../domain/credit-simulation'
-import { estimateComparison, compareChanges, selectedBaseline, validValue, type ChangeView, type CompanyChange, type PlanCommand, type ReviewSource } from '../domain/company-change'
+import { estimateComparison, compareChanges, selectedBaseline, stepRoleKey, validValue, type ChangeView, type CompanyChange, type PlanCommand, type ReviewSource } from '../domain/company-change'
 import { requestJson } from '../ui/workbench'
 import { Modal } from '../ui/Controls'
 import './ChangePlans.css'
@@ -14,12 +14,14 @@ import './ChangePlans.css'
 type State = { data: ChangeView; plan?: CompanyChange }
 type Send = (input: PlanCommand) => void
 
+type Step = {id:string; label:string}
 type Origin = {process:string; review:ReviewSource}
 
-export function ChangePlans({ company, origin, scope, edit }: {
+export function ChangePlans({ company, origin, scope, edit, step }: {
   company:string
   origin?:Origin
   scope?:ProcessScope
+  step?:Step
   edit?:(step?:string)=>void
 }) {
   const [state, set] = useState<State>()
@@ -47,6 +49,9 @@ export function ChangePlans({ company, origin, scope, edit }: {
       }
       const existing=origin && data.plans.find(p=>p.origin?.reference===origin.review.reference &&
         p.origin.previous===origin.review.previous)
+      if(existing && origin && (existing.origin?.stage!==origin.review.stage ||
+        existing.origin.result!==origin.review.result || existing.origin.revision!==origin.review.revision ||
+        !existing.copies.some(copy=>copy.source===origin.process)))throw Error()
       if(input?.action==='history' || (input?.action==='copy' && input.impact)) browse(false)
       const plan = !input ? existing : input.action==='history' ? data.plans[0] :
         input.action==='copy' ? existing ?? data.plans[0] :
@@ -70,9 +75,10 @@ export function ChangePlans({ company, origin, scope, edit }: {
     else if(state) set({data:state.data})
   }
   return <>
-    {scope && <button type="button" onClick={startComparison}>Compare with operations</button>}
-    <button type="button" onClick={()=>load()}><CopyPlus/>{origin?'Plan this change':'Change plans'}</button>
-    {open && <Modal title="Change plans" titleId="change-plans" className="change-plans" onClose={()=>leave(true)}>
+    {scope && !origin && <button type="button" onClick={startComparison}>Compare with operations</button>}
+    {step ? <button type="button" className="desk-add" onClick={()=>load()}>Improve this step <ArrowRight/></button> :
+      <button type="button" onClick={()=>load()}><CopyPlus/>{origin?'Plan this change':'Change plans'}</button>}
+    {open && <Modal title={step?.label ?? 'Change plans'} titleId="change-plans" className={step?'change-plans cp-step':'change-plans'} onClose={()=>leave(true)}>
       <div className="cp-body">
         {busy && <p role="status">Checking saved designs…</p>}
         {error && <p role="alert">{error}</p>}
@@ -84,15 +90,16 @@ export function ChangePlans({ company, origin, scope, edit }: {
             if(plan){browse(false);set({data:state.data,plan})}
           }} scope={scope} edit={edit && !busy ? step=>{leave(true);edit(step)} : undefined} data={state.data} saved={data=>set({data})} mark={mark} wait={wait} busy={busy} back={()=>leave()}/> :
           state.plan ? <Compare key={state.plan.id+':'+state.plan.version} data={state.data} plan={state.plan}
+            roleKey={step && scope ? stepRoleKey(scope.source,scope.blueprint,step.id) : undefined}
             back={()=>leave(!!origin)} fromReview={!!origin} mark={mark} send={load}/> :
-            <Choose scope={scope} origin={origin} data={state.data} send={load} select={plan=>set({...state,plan})}/>}
+            <Choose mark={mark} step={step} scope={scope} origin={origin} data={state.data} send={load} select={plan=>set({...state,plan})}/>}
         </fieldset>}
       </div>
     </Modal>}
   </>
 }
 
-function Choose({data,send,select,origin,scope}:{scope?:ProcessScope;data:ChangeView;send:Send;select:(plan:CompanyChange)=>void;origin?:Origin}) {
+function Choose({data,send,select,origin,scope,step,mark}:{mark:(dirty:boolean)=>void;step?:Step;scope?:ProcessScope;data:ChangeView;send:Send;select:(plan:CompanyChange)=>void;origin?:Origin}) {
   const focus=scope?.source ?? origin?.process
   const selected=data.source.processes.find(p=>p.source===focus)
   const plans=scope?data.plans.filter(plan=>plan.baseline.source===scope.company && plan.baseline.processes.some(p=>p.source===focus)):data.plans
@@ -103,6 +110,24 @@ function Choose({data,send,select,origin,scope}:{scope?:ProcessScope;data:Change
   const [end,until]=useState('')
   const schedule=owner || start || end ? {owner,start,end} : undefined
   const [policy,choose]=useState<'local'|'inherit'>()
+  const [role,assignRole]=useState('')
+  if(step && selected && origin && scope){
+    const source=selected.fields.find(f=>f.key===stepRoleKey(scope.source,scope.blueprint,step.id))
+    if(!source)return <p role="alert">This step is no longer in the design. Refresh the company.</p>
+    if(data.plans.length>=30)return <p>Discard an unused plan to make room for another.</p>
+    return <>
+      <h3>Who should handle this step?</h3>
+      <p>Current responsibility · {source.value || 'Unassigned'}</p>
+      <label>Proposed role
+        <input value={role} maxLength={600} onChange={e=>{assignRole(e.target.value);mark(!!e.target.value.trim())}}/>
+      </label>
+      <p>This proposal links to the goal review. The operating workflow stays unchanged.</p>
+      <p>{selected.name} · Blueprint v{scope.revision} · Goals v{origin.review.revision}</p>
+      <button className="button button-primary" disabled={!role.trim() || role.trim()===source.value}
+        onClick={()=>send({action:'copy',review:origin.review,name,processes:[scope.source],policy:'inherit',
+          fingerprint:data.fingerprint,assignment:{step:step.id,value:role.trim()}})}>Save proposal</button>
+    </>
+  }
   return <>
     {!origin && plans.length>0 && <div className="cp-list">
       <h3>Saved plans</h3>
@@ -145,11 +170,11 @@ function Choose({data,send,select,origin,scope}:{scope?:ProcessScope;data:Change
   </>
 }
 
-function Compare({plan,data,back,mark,send,fromReview}:{fromReview:boolean;plan:CompanyChange;data:ChangeView;back:()=>void;mark:(dirty:boolean)=>void;send:Send}) {
+function Compare({plan,data,back,mark,send,fromReview,roleKey}:{roleKey?:string;fromReview:boolean;plan:CompanyChange;data:ChangeView;back:()=>void;mark:(dirty:boolean)=>void;send:Send}) {
   const [edits,write]=useState(plan.edits)
   const [owner,sign]=useState('')
   const [accepted,accept]=useState(false)
-  const [only,filter]=useState(false)
+  const [only,filter]=useState(!!roleKey && !!plan.edits.length)
   const stale=plan.fingerprint!==data.fingerprint
   const ids=plan.copies.map(c=>c.source)
   const missing=ids.some(id=>!data.source.processes.some(p=>p.source===id))
@@ -163,10 +188,37 @@ function Compare({plan,data,back,mark,send,fromReview}:{fromReview:boolean;plan:
     mark(JSON.stringify(next)!==JSON.stringify(plan.edits))
     accept(false)
   }
+  const [full,showAll]=useState(false)
+  const role=roleKey && !stale && !missing && rows.find(r=>r.key===roleKey)
+  if(role && !full){
+    const other=edits.filter(e=>e.key!==role.key)
+    const source=role.latest ?? ''
+    return <>
+      <h3>Who should handle this step?</h3>
+      <p>{role.group} · Proposal v{plan.version}{dirty?' · Unsaved changes':' · Saved'}</p>
+      <p>Current responsibility · {source || 'Unassigned'}</p>
+      <label>Proposed role
+        <input maxLength={600} value={role.proposed ?? ''} aria-invalid={invalid}
+          onChange={event=>{
+            const value=event.target.value
+            update(value===source?other:[...other,{key:role.key,value}])
+          }}/>
+      </label>
+      <p>{plan.reviewedBy ? dirty?'Saving changes clears the previous owner review.':'Review recorded by '+plan.reviewedBy :
+        'Review the proposed changes before recording a decision. The operating workflow stays unchanged.'}</p>
+      <div className="cp-actions">
+        {dirty ? <>
+          <button className="button button-primary" disabled={invalid}
+            onClick={()=>send({...ref,action:'save',name:plan.name,edits})}>Save proposal</button>
+          <button className="button button-secondary" onClick={()=>update(plan.edits)}>Undo edits</button>
+        </> : <button className="button button-primary" onClick={()=>showAll(true)}>Review full plan</button>}
+      </div>
+    </>
+  }
   const shown=rows.filter(r=>!only || r.local || r.changed)
   return <>
     <div className="cp-actions">
-      <button className="button button-secondary" onClick={back}>{fromReview?'Back to outcome':'All plans'}</button>
+      <button className="button button-secondary" onClick={back}>{roleKey?'Back to case':fromReview?'Back to outcome':'All plans'}</button>
       <button className="button button-secondary" disabled={!dirty} onClick={()=>update(plan.edits)}>Undo edits</button>
       <button className="button button-secondary" onClick={()=>{if(confirm('Discard this saved plan and all its edits?')) send({action:'discard',id:plan.id,version:plan.version})}}>Discard plan</button>
     </div>
@@ -221,7 +273,7 @@ function Compare({plan,data,back,mark,send,fromReview}:{fromReview:boolean;plan:
           </div>
         })}
       </div>
-      {!stale && rows.filter(r=>r.key==='tolerance').map(r=>
+      {!stale && (roleKey?shown:rows).filter(r=>r.key==='tolerance').map(r=>
         <InvoiceRuleExchange key={JSON.stringify([plan.id,plan.version,data.fingerprint])}
           plan={plan} data={data} dirty={dirty} baseline={r.latest ?? ''} current={r.proposed ?? ''}
           apply={value=>update([...edits.filter(e=>e.key!=='tolerance'),{key:'tolerance',value}])}/>)}

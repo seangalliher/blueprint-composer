@@ -222,6 +222,38 @@ it('creates one local plan per current outcome decision without copying private 
   }
 })
 
+it('keeps a visited step assignment in one proposal tied to the current review',()=>{
+  const directory=mkdtempSync(join(tmpdir(),'reviewed-role-'))
+  const {trace,select,review}=qualityFixture(directory)
+  const store=new BlueprintStore(directory,getSeedBlueprints())
+  try{
+    const company=trace.company
+    const {source,fingerprint}=store.companyChanges(company)
+    const process=store.getProcess(trace.process)!
+    const design=store.getBlueprint(trace.blueprint)!
+    const step=design.nodes.find(n=>n.label==='Read confirmed receipt')!.id
+    const input={action:'copy',name:'Review responsibility',policy:'inherit',processes:[trace.process],
+      fingerprint,review:{...review,reference:select.reference,stage:'later'},assignment:{step,value:'Controller'}}
+    const draft=(patch:object)=>store.changeCompanyPlan(company,{...input,...patch})
+    for(const patch of [{review:undefined},{review:{...input.review,previous:4}},
+      {assignment:{step:'missing',value:'Controller'}},{assignment:{step,value:' '}},
+      {assignment:{step:trace.records[0].events[0].step,value:'Controller'}}])
+      expect(()=>draft(patch)).toThrow()
+    expect(store.companyChanges(company).plans).toHaveLength(0)
+    const [plan]=draft({}).plans
+    expect(plan.edits).toEqual([{key:JSON.stringify([trace.process,trace.blueprint,'role:'+step]),value:'Controller'}])
+    expect(plan.origin).toMatchObject({...input.review,simulation:false,contextual:false})
+    expect(()=>draft({})).toThrow()
+    expect(store.companyChanges(company).plans).toHaveLength(1)
+    expect(store.companyChanges(company).source).toEqual(source)
+    expect(store.getProcess(trace.process)).toEqual(process)
+    expect(store.getBlueprint(trace.blueprint)).toEqual(design)
+  }finally{
+    store.close()
+    rmSync(directory,{recursive:true,force:true})
+  }
+})
+
 function qualityFixture(directory: string) {
   const initial = retained(directory)
   const store = new BlueprintStore(directory, getSeedBlueprints())

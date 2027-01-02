@@ -649,9 +649,9 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
             {!current && !object && picked.key!=='company' && picked.title!==floor && <><ChevronRight/><span>{picked.title}</span></>}
           </div>
           {operating && <PerformanceCanvas company={org} goals={goals} local={local} blueprints={blueprints} areas={areas}
-            scope={{area:areaFocus,process:current?.id}} select={selectForStage} frame={(details,period,row)=>
-            <OperatingView key={JSON.stringify([company,current?.id,current?.version,design?.version,row?.reference,row?.stage])}
-              row={row} process={current} design={design} panel={operateActions} details={details}
+            scope={{area:areaFocus,process:current?.id}} select={selectForStage} frame={(details,period,row,origin)=>
+            <OperatingView key={JSON.stringify([company,current?.id,current?.version,design?.version,row?.reference,row?.stage,origin])}
+              row={row} origin={blocked?undefined:origin} process={current} design={design} panel={operateActions} details={details}
               single={!!current && operatingRooms.length===1}
               action={current || operatingRooms.length ?
                 <button className="desk-add" onClick={()=>showLayer('Strategy')}>Review goals <ArrowRight/></button> :

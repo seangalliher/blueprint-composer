@@ -4,12 +4,14 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { caseDetail, type goalEvidence } from '../domain/goal-evidence'
 import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
+import type { ReviewSource } from '../domain/company-change'
+import { ChangePlans } from './ChangePlans'
 import { LaneBoard } from './LaneBoard'
 
 type Report=ReturnType<typeof goalEvidence>[number]
 
-export function OperatingView({row,process,design,panel,action,children,details,single}:{
-  row?:Report;process?:ManagedProcess;design?:Blueprint;panel:HTMLDivElement|null
+export function OperatingView({row,origin,process,design,panel,action,children,details,single}:{
+  row?:Report;origin?:ReviewSource;process?:ManagedProcess;design?:Blueprint;panel:HTMLDivElement|null
   action:ReactNode;children:ReactNode;details:ReactNode;single:boolean
 }){
   const [following,follow]=useState(false)
@@ -24,11 +26,16 @@ export function OperatingView({row,process,design,panel,action,children,details,
   const current=following && available && detail ? detail : undefined
   const selected=typeof visit==='number'?current?.events[visit]?.step:visit
   const visits=new Set(current?.events.map(e=>e.step))
+  const step=current && visits.has(selected??'') && design?.nodes.find(n=>n.id===selected)
+  const propose=origin && step && ['approval','agent','read','action'].includes(step.kind) && trace && process && design &&
+    <ChangePlans company={trace.company} origin={{process:process.id,review:origin}}
+      scope={{company:trace.company,source:process.id,version:process.version,blueprint:design.id,revision:design.version}}
+      step={{id:step.id,label:step.label}}/>
   return <>
-    {panel && createPortal(available ?
+    {panel && createPortal(propose || (available ?
       <button className="desk-add" onClick={()=>follow(!following)}>
         {current?<><ArrowLeft/>Back to results</>:<>Follow a case <ArrowRight/></>}
-      </button> : action,panel)}
+      </button> : action),panel)}
     <div className="operate-model" data-single={single}>
       {current && design && selected ?
         <LaneBoard blueprint={design} visits={visits} selected={selected} select={id=>{
@@ -39,6 +46,7 @@ export function OperatingView({row,process,design,panel,action,children,details,
     <div className="stage-canvas" data-stage-content="Operate">
       {current && trace && record && design ?
         <section className="canvas-results reported-case" aria-label="Reported case">
+          {propose && <button type="button" onClick={()=>follow(false)}><ArrowLeft/>Back to results</button>}
           <header><h2>{record.scenario}</h2>
             <p>Operator report · {current.correct===null?'No verdict':current.correct?'Marked correct':'Marked incorrect'}</p>
           </header>
