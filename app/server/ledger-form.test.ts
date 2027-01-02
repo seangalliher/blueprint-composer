@@ -23,6 +23,7 @@ const properties={
 }
 function fixture(mode:string){
   let opened=0,lookups=0,saves=0,step=0,interrupted=false
+  const bound=mode.startsWith('bound')
   let current:Attempt|undefined
   const session=randomUUID()
   const picked:(number|string)[]=[]
@@ -35,12 +36,31 @@ function fixture(mode:string){
     const result=(value:object)=>Response.json({jsonrpc:'2.0',id,result:value})
     if(id===1)return result({protocolVersion:'2025-06-18',capabilities:{tools:{}}})
     if(id===2)return result({tools:Object.entries(properties).map(([name,properties])=>({
-      name,inputSchema:{type:'object',properties:name==='form_select_grid_row' && ['string','number','boolean'].includes(mode)
+      name,inputSchema:{type:'object',properties:name==='form_select_grid_row' && bound
+        ? {...properties,expectedRowId:string} : name==='form_select_grid_row' && ['string','number','boolean'].includes(mode)
         ? {...properties,rowNumber:{type:mode}} : properties},
     })).filter(t=>mode!=='missing tool'||t.name!=='form_save_form')})
     const reply=(Result:unknown)=>result({content:[{type:'text',text:JSON.stringify({Result})}]})
     const rows=(...Value:unknown[])=>reply({Value})
     function form(Result:unknown){
+      if(bound){
+        const reference={HasLookup:true,Value:'',IsEditable:false}
+        const currency={HasLookup:true,Value:'',...(mode==='bound locked'?{IsEditable:false}:{})}
+        const parent='Ledger_'+name
+        const lookup=typeof Result==='object'
+        const Form=lookup?{Grid:{Grid:Result}}:{
+          ReferenceGroup:{Ledger_ChartOfAccounts:reference,Ledger_FiscalCalendar:reference},
+          Tab:{Currency:{Children:{Input:{Ledger_AccountingCurrency:currency,Ledger_ReportingCurrency:currency}}}},
+        }
+        return result({content:[{type:'text',text:JSON.stringify({
+          Result:lookup?'Lookup opened':Result,SessionId:session,
+          FormState:{Name:lookup?'Lookup':'Ledger',Company:scope.entity,Form,...(lookup?{
+            LookupState:mode==='bound closed'?'Closed':'Open',Summary:'Options',
+            ParentFormName:mode==='bound other form'?'Other':'Ledger',
+            ParentControlName:mode==='bound other control'?'Other':parent,
+          }:{})},
+        })}]})
+      }
       if(!mode.startsWith('state'))return reply(Result)
       const control={HasLookup:true,IsEditable:mode!=='state locked'}
       const lookup=typeof Result==='object'
@@ -83,14 +103,31 @@ function fixture(mode:string){
       if(q.includes(' FROM FiscalCalendarsEntity '))return rows({CalendarId:'Fiscal'})
       if(q.includes(' FROM ChartOfAccounts '))return rows({ChartOfAccounts:'Shared'})
     }
+    const [name,want]=Object.entries(ledgerRecord(scope))[step]??[]
     if(params.name==='form_open_menu_item'){
       expect(current?.state).toBe('pending')
       expect(args).toEqual({name:'Ledger',type:'Display',companyId:scope.entity})
       opened++
       return form('Ledger')
     }
-    const [name,want]=Object.entries(ledgerRecord(scope))[step]??[]
-    const column=step<2?'SysGen_Name':'Sel'
+    const column=bound && step===1?'SysGen_CalendarId':step<2?'SysGen_Name':'Sel'
+    if(bound && (params.name==='form_open_lookup'||params.name==='form_filter_grid')){
+      const filter=params.name==='form_filter_grid'
+      if(!filter){
+        lookups++
+        expect(args.lookupName).toBe('Ledger_'+name)
+      }else expect(args).toEqual({gridName:'Grid',gridColumnName:column,gridColumnValue:want})
+      const key='Localized key'
+      return form({Name:'Grid',Columns:[
+        {Name:mode==='bound other key'?'Other':column,Label:key,IsFilterable:true},
+        {Name:'Description',Label:mode==='bound same label'?key:'Description'},
+      ],Pagination:{HasNextPage:!filter||mode==='bound paged'?'True':'False',HasPrevPage:'False'},
+      Rows:[
+        {RowNumber:'0',RowId:'other',Values:{[key]:mode==='bound duplicate'?want:'Wrong',Description:want}},
+        {RowNumber:String(filter?step+4:1),RowId:mode==='bound no id'?undefined:mode==='bound reused id'?'other':'key-'+step,
+          Values:{[key]:mode==='bound description only'?'Wrong':want}},
+      ]})
+    }
     const row=(index:number,value:string)=>({RowNumber:String(index),Values:{[column]:value}})
     if(params.name==='form_open_lookup'){
       lookups++
@@ -104,6 +141,10 @@ function fixture(mode:string){
       return form({Rows:[row(0,'Wrong'),row(step+4,want)]})
     }
     if(params.name==='form_select_grid_row'){
+      if(bound){
+        expect(args.expectedRowId).toBe('key-'+step)
+        if(mode==='bound stale row')return result({isError:true,content:[]})
+      }
       picked.push(args.rowNumber)
       step++
       return form('Selected')
@@ -132,7 +173,7 @@ function fixture(mode:string){
     if(who.state!=='confirm')throw Error()
     return run({action:'inspectLedger',id:session.id,confirmation:who.confirmation})
   }
-  return {run,review,inspections,lookups:()=>lookups,stats:()=>({opened,picked,saves,state:current?.state})}
+  return {run,review,inspections,failure:()=>current?.failure,lookups:()=>lookups,stats:()=>({opened,picked,saves,state:current?.state})}
 }
 it.each(['existing','conflict','partial','blank disabled','missing tool','boolean','no receipt'])('keeps existing or ineligible ledgers untouched · %s',async mode=>{
   const f=fixture(mode)
@@ -213,4 +254,24 @@ it.each(['state','state locked','state wrong company','state changed','state war
   else expect(f.stats().state).not.toBe('confirmed')
   expect((await f.run(command)).state).toBe('stopped')
   expect(f.stats().saves).toBe(['state','ok','number','string','wrong form','drift','timeout'].includes(mode)?1:0)
+})
+it('binds each translated lookup to the requested field and the exact filtered row identity',async()=>{
+  const f=fixture('bound')
+  const review=await f.review()
+  if(review.state!=='planned'||!review.approval)throw Error()
+  const command={action:'ledger',initial:'unseen',code:scope.entity,id:review.id,approval:review.approval,ownerConfirmed:true}
+  expect(await f.run(command)).toMatchObject({state:'created',ledger:true})
+  expect(await f.review()).not.toHaveProperty('approval')
+  expect(f.stats()).toEqual({opened:1,picked:[4,5,6,7],saves:1,state:'confirmed'})
+})
+it.each(['locked','other form','other control','closed','other key','same label','paged','no id','reused id',
+  'duplicate','description only','stale row'])('stops a mismatched lookup without a save · %s',async reason=>{
+  const f=fixture('bound '+reason)
+  const review=await f.review()
+  if(review.state!=='planned'||!review.approval)throw Error()
+  const command={action:'ledger',initial:'unseen',code:scope.entity,id:review.id,approval:review.approval,ownerConfirmed:true}
+  expect((await f.run(command)).state).toBe('stopped')
+  expect(f.failure()).toBe(reason==='locked'?'ledgerOpen':reason==='stale row'?'ledgerSelect':'ledgerLookup')
+  expect(await f.review()).not.toHaveProperty('approval')
+  expect(f.stats()).toEqual({opened:1,picked:[],saves:0,state:'uncertain'})
 })

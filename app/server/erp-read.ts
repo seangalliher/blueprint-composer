@@ -554,9 +554,9 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
   // Budget for four lookups, selections and independent checks within
   // the two-minute confirmation. Each individual read stays bounded.
   const session=await openConnection(context,token,signal,send,90000)
-  const rowType=ledgerTools(session.list.tools)
+  const tools=ledgerTools(session.list.tools)
   if(found==='unseen' || found==='blank'){
-    if(!rowType)blockers.push('Required Finance form tools unavailable.')
+    if(!tools)blockers.push('Required Finance form tools unavailable.')
     for(const [,,label,table,column,key] of prerequisites.slice(2)){
       guard()
       const expected=scope[key]
@@ -570,25 +570,36 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
   async function submit(reserve:()=>void){
     guard()
     session.deadline.throwIfAborted()
-    if(!rowType || used || (found!=='unseen' && found!=='blank') || blockers.length)throw Error()
+    if(!tools || used || (found!=='unseen' && found!=='blank') || blockers.length)throw Error()
     used=true
     reserve()
     // The form can materialize an empty row on open. Pin the state at
     // that point so a second change before save is never silently accepted.
     let openedState:'blank'|'unseen'|undefined
-    const formResult=ledgerReplies(scope.entity)
-    await fillLedger(scope,async(name,args)=>{
-      guard()
-      const result=await session.rpc(session.next(),'tools/call',{name,arguments:args})
-      guard()
-      return formResult(name,result)
-    },async()=>{
-      if(await identity.observe(true)!=='same')throw Error()
-      const state=await observe()
-      if(state!=='unseen' && state!=='blank')throw Error()
-      if(openedState ? state!==openedState : found==='blank' && state!=='blank')throw Error()
-      openedState=state
-    },rowType)
+    const formResult=ledgerReplies(scope.entity,tools.bindRow)
+    let phase:CreationFailure='ledgerOpen'
+    try{
+      await fillLedger(scope,async(name,args)=>{
+        phase=({
+          form_open_menu_item:'ledgerOpen',form_open_lookup:'ledgerLookup',form_filter_grid:'ledgerLookup',
+          form_select_grid_row:'ledgerSelect',form_save_form:'ledgerSave',
+        } as const)[name]
+        guard()
+        const result=await session.rpc(session.next(),'tools/call',{name,arguments:args})
+        guard()
+        return formResult(name,result,args.lookupName)
+      },async()=>{
+        phase='ledgerCheck'
+        if(await identity.observe(true)!=='same')throw Error()
+        const state=await observe()
+        if(state!=='unseen' && state!=='blank')throw Error()
+        if(openedState ? state!==openedState : found==='blank' && state!=='blank')throw Error()
+        openedState=state
+      },tools)
+    }catch{
+      // A category helps reconcile the attempt. It never authorizes another save.
+      throw new UnconfirmedCreation(phase)
+    }
   }
   return {record,blockers,matches:found==='same',ledgerFinding:found,submit,observe}
 }
