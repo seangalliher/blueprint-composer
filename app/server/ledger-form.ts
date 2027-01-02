@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { CreationScope } from '../src/domain/finance-creation.js'
+import { ledgerRecord, type CreationScope } from '../src/domain/finance-creation.js'
 
 const string=z.object({type:z.literal('string')})
 const rowIndex=z.object({type:z.enum(['integer','number','string'])})
@@ -86,11 +86,6 @@ function matchingRow(data:unknown,column:string,want:string){
   }
   if(matches.length>1)throw Error()
   return matches[0]
-}
-
-export function ledgerRecord(scope:CreationScope){
-  return {ChartOfAccounts:scope.ledger,FiscalCalendar:scope.calendar,
-    AccountingCurrency:scope.currency,ReportingCurrency:scope.currency}
 }
 
 export async function fillLedger(scope:CreationScope,call:Call,checkEmpty:()=>Promise<void>,rowType:NonNullable<ReturnType<typeof ledgerTools>>){

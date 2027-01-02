@@ -11,6 +11,7 @@ import { ApprovalRoleReview } from './ApprovalRoleReview'
 import { invoiceDesignCheck } from '../domain/invoice-design-check'
 import { InvoiceLimitReview } from './InvoiceDesignCheck'
 import { financePaths } from '../domain/company-design'
+import { ledgerFinding } from '../domain/build-progress'
 import { FinancePreview } from './FinancePreview'
 import { FinanceModel, type FinanceFocus } from './FinanceModel'
 import { CompanyProcessMap } from './CompanyProcessMap'
@@ -654,6 +655,16 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
       <Icon/><span>{label}</span>
     </button>
   })
+  const inspection=lifecycle && !stageView && !seePlan && picked.key==='company' && !selection &&
+    !local.length && planned.length>0 ? plan?.view?.buildProgress?.inspection : undefined
+  function reviewLedger(){
+    reviewPlan(true)
+    requestAnimationFrame(()=>{
+      const history=canvasRef.current?.querySelector('.finance-build')
+      history?.querySelector('h3')?.focus({preventScroll:true})
+      history?.scrollIntoView({block:'start'})
+    })
+  }
   const linked=scope.reduce((total,p)=>total+p.workflows.length,0)
   const steps=scope.reduce((total,p)=>total+(blueprints.find(b=>b.id===p.blueprintId)?.nodes.filter(n=>n.kind==='agent').length??0),0)
   return <div className={'studio-home model-desk'+(operating?' operate-company':'')}>
@@ -672,6 +683,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
         inspectorRef.current?.scrollTo({top:0})
       }}/>}
       <div className="desk-actions"><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
+        {inspection && <button className="desk-add" onClick={reviewLedger}>Review ledger <ArrowRight/></button>}
         {clash && <div ref={placeChecks}/>}
         {operating && <div ref={placeActions}/>}
       </div>
@@ -738,7 +750,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
                 <button aria-pressed={!seePlan} onClick={()=>reviewPlan(false)}><Box/>Building</button>
                 <button aria-pressed={seePlan} onClick={()=>reviewPlan(true)}>Finance configuration</button>
               </div>}
-              {!seePlan && <FinancePreview saved paths={planned} disabled={false} toggle={inspectSettings}/>}
+              {!seePlan && <FinancePreview saved reviewLedger={!!inspection} paths={planned} disabled={false} toggle={inspectSettings}/>}
               <div hidden={!seePlan}><FinanceModel refreshBuild={()=>reloadBuild(n=>n+1)} view={plan.view} revision={plan.revision} entity={org?.entity ?? ''} open={setSetup}/></div>
             </> : local.length>0 || context || focusAreas || picked.key==='processes' ? <>
             {local.length>0 && <>
@@ -828,10 +840,17 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
           {picked.rooms?.map(id=>local.find(p=>p.id===id)).map(p=>p && <button key={p.id} onClick={()=>select(p.id)}>{p.name}<ArrowRight/></button>)}
           {picked.key==='performance' && !local.length && <p>No results yet</p>}
         </section>:object?<ObjectInspector item={object} select={select} step={(p,id)=>open(p,'Blueprint',id)}/>:selection?inspector:
+          inspection ? <section className="desk-overview" aria-label="Selected design">
+            <strong>{companyName} · {org?.entity}</strong>
+            <h2>{inspection.finding==='blank'?'Ledger setup is incomplete':'Review the initial ledger'}</h2>
+            <p>{ledgerFinding(inspection)}.</p>
+            <small>Finance inspection · Revision {plan?.revision?.version} · <time dateTime={inspection.checkedAt}>{new Date(inspection.checkedAt).toLocaleString()}</time></small>
+            <p>{plan?.view?.buildProgress?.ledger?'Check the previous submission before continuing.':'Review the result with your Finance owner before continuing.'}</p>
+          </section>:
           seePlan && plan?.revision && !local.length && !floor && planned.length>0 && picked.key==='company' ?
           <section className="desk-overview" aria-label="Selected design">
             <strong>{companyName} · {org?.entity}</strong>
-            <h2>Planned business areas</h2>
+            <h2>{plan.view?.buildProgress?.inspection?'Record to report needs review':'Planned business areas'}</h2>
             <FinancePreview saved disabled paths={planned} toggle={inspectSettings}/>
             <p>Dynamics 365 Finance · Revision {plan.revision.version}</p>
           </section>:<section className="desk-overview" aria-label="Selected design">

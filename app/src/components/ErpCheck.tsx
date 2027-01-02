@@ -12,6 +12,13 @@ function cancel(id?:string) {
   if (id) void send({action:'cancel',id}).catch(()=>undefined)
 }
 
+export function ProposedLedger({record}:{record:Record<string,string>}){
+  return <>
+    <strong>Proposed ledger settings</strong>
+    <dl>{Object.entries(record).map(([key,value])=><div key={key}><dt>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</dt><dd>{value}</dd></div>)}</dl>
+  </>
+}
+
 export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys|'fixture';view:CompanyView;after?:boolean;refreshBuild?:()=>void}) {
   const scope=ledgerSelection(view,after)
   const [result,setResult]=useState<ErpResult>()
@@ -34,7 +41,7 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
       session.current=id
       if (response.state==='review') setTarget(response.target)
       setResult(response)
-      if(response.state==='reconciled')refreshBuild?.()
+      if(response.state==='reconciled' && 'action' in data && data.action==='inspect')refreshBuild?.()
     } catch {
       if (revision.current===stamp) {
         cancel(session.current)
@@ -43,7 +50,7 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
       }
     } finally {
       if (revision.current===stamp) setBusy(false)
-      if('action' in data && ['create','ledger','compare'].includes(String(data.action)))refreshBuild?.()
+      if('action' in data && ['create','ledger','compare','inspectLedger'].includes(String(data.action)))refreshBuild?.()
     }
   }
   const poll=useEffectEvent((id:string)=>void run({action:'status',id}))
@@ -69,7 +76,7 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
     {keys && !fixture && !complete && <p>Read invoice {keys.invoice}, its error status and order {keys.order} in {scope.entity}. This uses a separate sign-in. The basic check skips account fields. Only the optional test note check reads attachment metadata. No amounts or note text are requested. No records are changed.</p>}
     {!keys && result?.state!=='planned' && (after ? <p>After setup, compare country, accounting currency, fiscal calendar and chart of accounts with revision {scope.version}. Only the latest comparison for this revision, sandbox mapping and time are saved locally. No Finance changes.</p>
       : <p>Check whether your account can see this company code. This uses ERP MCP without creating a Studio workflow. No company changes.</p>)}
-    {!keys && after && result?.state!=='planned' && <p>To prepare the legal entity, sign in and choose Inspect company. This reads the saved identity fields and checks for an existing ledger and shared references. If Finance already acknowledged a submission, an exact match completes its local verification. Creation requires a separate sandbox permission and review.</p>}
+    {!keys && after && !view.buildProgress?.inspection && result?.state!=='planned' && <p>To prepare the legal entity, sign in and choose Inspect company. This reads the saved identity fields and checks for an existing ledger and shared references. If Finance already acknowledged a submission, an exact match completes its local verification. Creation requires a separate sandbox permission and review.</p>}
     {target && result?.state!=='stopped' && result?.state!=='planned' && <>
       <strong>{target.host} · {keys?'Company '+scope.entity:'from '+target.companyId}</strong>
       {!complete && <p>Administrator mapping · Verify this sandbox before signing in.<br/>
@@ -129,8 +136,7 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
       <small>Environment {scope.environment} · Tenant {target?.tenantId}</small>
       {result.plan.blockers.map(reason=><p key={reason}>{reason}</p>)}
       {result.plan.ledger ? <>
-        <strong>Proposed ledger settings</strong>
-        <dl>{Object.entries(result.plan.record).map(([key,value])=><div key={key}><dt>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</dt><dd>{value}</dd></div>)}</dl>
+        <ProposedLedger record={result.plan.record}/>
         {result.approval && <p>This starter uses the accounting currency for reporting. Stop if you need a different reporting currency.</p>}
       </> : <>
       <dl>{recordFields.map(([key,,label])=><div key={key}><dt>{label}</dt><dd>{result.plan.record[key]}</dd></div>)}</dl>
@@ -151,8 +157,10 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
     </div>}
     {!keys && after && result?.state==='confirm' && <button type="button" disabled={busy}
       onClick={()=>void run({action:'inspect',id:result.id,confirmation:result.confirmation})}>Inspect company</button>}
-    {!keys && after && result?.state==='confirm' && <button type="button" disabled={busy}
-      onClick={()=>void run({action:'inspectLedger',id:result.id,confirmation:result.confirmation})}>Inspect initial ledger</button>}
+    {!keys && after && result?.state==='confirm' && <>
+      <p>Composer saves the latest ledger finding and inspection time locally for this revision.</p>
+      <button type="button" disabled={busy} onClick={()=>void run({action:'inspectLedger',id:result.id,confirmation:result.confirmation})}>Inspect initial ledger</button>
+    </>}
     {!keys && after && (!result || ['none','compared','stopped'].includes(result.state)) &&
       <button type="button" disabled={busy} onClick={()=>{setTarget(undefined);void run({action:'latest',scope})}}>View saved comparison</button>}
     {(!result || ['none','compared','stopped','checked','references','created','reconciled','invoiceRecords','invoiceCollisions'].includes(result.state)) &&

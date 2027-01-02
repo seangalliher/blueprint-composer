@@ -1,8 +1,8 @@
 import { invoiceFixture } from '../src/domain/invoice-fixture.js'
 import { z } from 'zod'
-import { ledgerTools,ledgerReplies,fillLedger,ledgerRecord } from './ledger-form.js'
+import { ledgerTools,ledgerReplies,fillLedger } from './ledger-form.js'
 import { invoiceKeys, type RecordReview, type InvoiceKeys, registration, type Registration } from '../src/domain/erp-mcp.js'
-import { creationScope, recordFields, companyRecord, type CreationScope, type CreationFailure } from '../src/domain/finance-creation.js'
+import { creationScope, ledgerRecord, recordFields, companyRecord, type CreationScope, type CreationFailure, type LedgerInspection } from '../src/domain/finance-creation.js'
 import { ledgerScope, prerequisites, type LedgerScope } from '../src/domain/ledger-check.js'
 
 export class FinanceReadTimeout extends Error {}
@@ -533,7 +533,7 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
     if(!valid())throw Error()
     signal.throwIfAborted()
   }
-  async function observe(){
+  async function observe():Promise<LedgerInspection['finding']>{
     guard()
     const read=await openReader(context,token,signal,send)
     guard()
@@ -582,5 +582,5 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
       if(await identity.observe()!=='same' || await observe()!=='unseen')throw Error()
     },rowType)
   }
-  return {record,blockers,matches:found==='same',blankLedger:found==='blank',submit,observe}
+  return {record,blockers,matches:found==='same',ledgerFinding:found,submit,observe}
 }

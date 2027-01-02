@@ -12,8 +12,8 @@ import { financeReceipt, ledgerSelection, sameFinanceTarget, type LedgerScope } 
 import {definitions, financeValues, referencePreview, type ReferenceMatches} from '../src/domain/finance-template.js'
 import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-follow-up.js'
 import {baselineReport,baselineDecision,eligibleBaseline,type Register,type Approval} from '../src/domain/setup-baseline.js'
-import { attempt, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
-import { directReceipt, type Registration } from '../src/domain/erp-mcp.js'
+import { attempt, creationScope, ledgerInspection, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
+import { directReceipt, registration, type Registration } from '../src/domain/erp-mcp.js'
 import { checkReceipt,invoiceAttempt,type InvoiceAttempt,type CheckReceipt } from '../src/domain/invoice-check-receipt.js'
 import { financeOrigin, financeRequest, financeStarter } from '../src/domain/core-finance-starter.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type StudioObservation,type CompanyView} from '../src/domain/company-design.js'
@@ -286,6 +286,7 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS finance_creation_attempts(host TEXT NOT NULL, code TEXT NOT NULL, environment TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(host,code), UNIQUE(environment,code));
         CREATE TABLE IF NOT EXISTS invoice_check_attempts(url TEXT PRIMARY KEY, draft TEXT NOT NULL, evidence TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_invoice_checks(company TEXT NOT NULL, process TEXT NOT NULL, url TEXT PRIMARY KEY, data TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS initial_ledger_inspections(company TEXT PRIMARY KEY, binding TEXT NOT NULL, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS direct_finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,revision));
         CREATE TABLE IF NOT EXISTS finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, workflow TEXT NOT NULL, run TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workflow,run));
         CREATE INDEX IF NOT EXISTS finance_checks_company ON finance_checks(company,revision);
@@ -3797,6 +3798,38 @@ export class BlueprintStore {
         .run(JSON.stringify(entry),...params,JSON.stringify({...entry,state:prior,failure:undefined,reconciledAt:undefined}))
       if(saved.changes!==1)throw new ApiError('VERSION_CONFLICT')
     })
+  }
+
+  private inspectionBinding(scope:CreationScope,target:Registration){
+    const company=this.creationAttempt(scope,target)
+    const ledger=this.creationAttempt(scope,target,true)
+    if(company?.state!=='confirmed' || !isDeepStrictEqual(company.selection,scope) ||
+      scope.environment.toLowerCase()!==target.environment.toLowerCase() || ledger?.state==='confirmed' ||
+      (ledger && !isDeepStrictEqual(ledger.selection,scope)))return
+    // Never store a second copy of the mapping. A new reservation or state change
+    // retires the earlier inspection, even within the same design revision.
+    return createHash('sha256').update(JSON.stringify([
+      creationScope.parse(scope),registration.parse(target),company.started,ledger?.started,ledger?.state,
+    ])).digest('hex')
+  }
+
+  recordLedgerInspection(scope:CreationScope,target:Registration,value:unknown) {
+    const observation=ledgerInspection.parse(value)
+    this.transaction(()=>{
+      this.creationProfile(scope)
+      const binding=this.inspectionBinding(scope,target)
+      if(!binding)throw new ApiError('VERSION_CONFLICT')
+      this.database.prepare('INSERT OR REPLACE INTO initial_ledger_inspections VALUES (?,?,?)')
+        .run(scope.id,binding,JSON.stringify(observation))
+    })
+  }
+
+  lastLedgerInspection(scope:CreationScope,target:Registration) {
+    const binding=this.inspectionBinding(scope,target)
+    if(!binding)return
+    const row=this.database.prepare('SELECT data FROM initial_ledger_inspections WHERE company=? AND binding=?')
+      .get(scope.id,binding)
+    if(row)return ledgerInspection.parse(JSON.parse(String(row.data)))
   }
 
   recordDirectFinance(value:unknown) {

@@ -29,6 +29,16 @@ export const attempt=z.strictObject({
   reconciledAt:z.iso.datetime().optional(),
 }).refine(a=>!a.failure || a.state==='uncertain').refine(a=>!a.reconciledAt || (a.state==='confirmed' && Date.parse(a.reconciledAt)>=Date.parse(a.started)))
 export type Attempt=z.infer<typeof attempt>
+// A read made during setup never counts as a submission or a deployment comparison.
+export const ledgerInspection=z.strictObject({
+  finding:z.enum(['blank','different','same','unseen']),checkedAt:z.iso.datetime(),
+})
+export type LedgerInspection=z.infer<typeof ledgerInspection>
+export function ledgerRecord(scope:Pick<CreationScope,'ledger'|'calendar'|'currency'>){
+  return {ChartOfAccounts:scope.ledger,FiscalCalendar:scope.calendar,
+    AccountingCurrency:scope.currency,ReportingCurrency:scope.currency}
+}
+
 export type EntityPreview={
   ledger?:boolean
   blankLedger?:boolean

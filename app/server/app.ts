@@ -537,6 +537,7 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   },undefined,{
     ledger:{
       previous:(scope,target)=>store.creationAttempt(scope,target,true),
+      inspected:(scope,target,observation)=>store.recordLedgerInspection(scope,target,observation),
       save:entry=>store.saveCreationAttempt(entry,true),
       enabled:(scope,target,user)=>creationEnabled(configuration.dataDirectory,scope,target,user,true),
     },

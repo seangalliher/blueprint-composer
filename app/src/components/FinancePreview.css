@@ -17,6 +17,7 @@
 .pf .finance-plot button{font-size:13px;padding:6px 10px;min-height:36px;z-index:1;border:1px dashed var(--pbc-accent);color:var(--pbc-accent);background:var(--pbc-surface)}
 .pf .finance-plot button[aria-pressed=true]{border-style:solid;background:var(--pbc-rail);color:var(--pbc-rail-ink)}
 .finance-plot[data-preview=building] button{position:absolute;left:0;transform:translateY(-50%)}
+.finance-ledger-notice{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border-radius:6px;background:var(--pbc-operate-amber);color:var(--pbc-rail);font-weight:600}
 .finance-plot[data-preview=list]{min-height:160px}
 @media(max-width:920px){
   .finance-starter form{grid-template-columns:minmax(0,1fr)}
