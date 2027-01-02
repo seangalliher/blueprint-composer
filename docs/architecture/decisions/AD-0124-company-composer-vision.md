@@ -62,6 +62,8 @@ Keep the model usable offline. Fabric IQ is optional. The current file exchange 
 
 Dynamics 365 Finance is the initial core. Model its configuration and dependencies alongside the agentic layer in Copilot Studio. Prefer supported configuration and extensions above the core. For supported scope the design should contain everything needed to deploy after sign-in, review and approval. Surface unsupported settings before build. Verify actual target state, retain receipts and reconcile partial results before retrying.
 
+The owner clarified on 2027-01-02 that Composer manages the full lifecycle of every object brought into a managed company, including existing objects. [AD-0127](AD-0127-managed-company-objects.md) records how adoption, shared objects and target permissions fit together. A discovered reference alone does not change management scope.
+
 ## Two feedback loops
 
 1. **Optimize within the enterprise.** Discover existing work → understand execution → identify opportunities → design and simulate → configure the company → deploy workflows, agents and skills → measure results. Feed observations from stage 7 back to stage 3. For example, when invoice reviews get faster but late payments persist, investigate the downstream payment schedule.

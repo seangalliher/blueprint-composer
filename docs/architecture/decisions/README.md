@@ -58,7 +58,7 @@ preflight and status/history clarity, and AD-0011 owns contextual economics and
 selected-versus-recommended comparisons. The [implementation status](#implementation-status)
 table below separates implemented first slices from future live phases.
 
-Every decision below is Accepted. Sean Galliher accepted AD-0001 through AD-0015
+AD-0001 through AD-0126 are accepted. AD-0127 records the owner’s subsequent direction pending review of its exact text. Sean Galliher accepted AD-0001 through AD-0015
 on 2026-11-05, AD-0122 and AD-0124 on 2026-12-31, and the remaining 109 as a set on
 2027-01-01. Each record names the exact revision. An **Acceptance note** in a record
 says where [AD-0124](AD-0124-company-composer-vision.md) is broader or a later decision
@@ -137,6 +137,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0102](AD-0102-goal-history.md) | Compare saved goals and process designs | P1 | See implementation status |
 | [AD-0108](AD-0108-prospective-impact.md) | Prospective operating baselines | P2 | See implementation status |
 | [AD-0117](AD-0117-production-calendar.md) | Manufacturing shift comparison | P2 | See implementation status |
+| [AD-0127](AD-0127-managed-company-objects.md) | Manage the full lifecycle of company model objects | P0 | Owner direction, written revision proposed |
 | [AD-0126](AD-0126-enterprise-scope.md) | Separate enterprise and company scope in the explorer | P1 | See implementation status |
 | [AD-0125](AD-0125-invoice-record-review.md) | Check sandbox invoice inputs before Studio validation | P0 | See implementation status |
 | [AD-0124](AD-0124-company-composer-vision.md) | Company Composer and the Infinite Company Factory | P0 | Accepted |
@@ -325,6 +326,7 @@ future live phases.
 | AD-0101 | Accepted | Preserve labels and recording times alongside effective dates. |
 | AD-0102 | Accepted | Trace changes through verified process and blueprint revisions. |
 | AD-0108 | Accepted | Pin measurement assumptions before reported adoption. |
+| AD-0127 | In progress | Start with the empty initial ledger of a managed company under #168. Verify other adapters separately. |
 | AD-0126 | Accepted | Verify enterprise and company navigation and separate goals before release. |
 | AD-0125 | Accepted | Verify fixed invoice and order lookups in a new company before claiming live support. |
 | AD-0124 | Accepted direction | Verify delivery separately against #168 and the linked workstreams. |
