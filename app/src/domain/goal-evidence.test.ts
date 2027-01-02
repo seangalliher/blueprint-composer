@@ -9,7 +9,7 @@ import { expect, it } from 'vitest'
 import { assess, reviewInput, units } from './outcome-review'
 import { sourceDesign, type CompanyChange } from './company-change'
 import { componentView, groupCoverage, coverageFor, phases } from './group-coverage'
-import { sampleMeasures, reviewHistory, reportedCase, caseDetail, decisionsForTarget, goalEvidence, workflowEvidence } from './goal-evidence'
+import { sampleMeasures, reviewHistory, reportedCase, caseDetail, stepWorkload, decisionsForTarget, goalEvidence, workflowEvidence } from './goal-evidence'
 import { measure, type Journal } from './improvements'
 import { exampleRates } from './invoice-cost'
 import { traceExample } from './invoice-trace'
@@ -171,6 +171,26 @@ function fixture(simulation = false) {
   }
   return journal
 }
+it('counts a repeated step twice for workload but only once for case coverage',()=>{
+  const trace=traceExample(entry.companyId,p,b)
+  trace.source='observed'
+  trace.deployment=url
+  trace.revision='v5'
+  trace.records=trace.records.slice(0,2)
+  trace.population=2
+  const repeated=trace.records[1].events[1].step
+  trace.records[0].events=trace.records[0].events.filter(e=>e.step!==repeated)
+  const journal=fixture()
+  journal.history[0].baseline=measure(trace,entry.companyId,p,b,exampleRates())
+  const [row]=goalEvidence(entry,journal,now)
+  expect(stepWorkload(row,repeated)).toEqual({cases:1,visits:2,total:2})
+  expect(stepWorkload(row,'missing')).toBeUndefined()
+  expect(stepWorkload({...row,revisionCurrent:false},repeated)).toBeUndefined()
+  expect(stepWorkload({...row,identity:undefined},repeated)).toBeUndefined()
+  expect(stepWorkload({...row,simulation:true},repeated)).toBeUndefined()
+  expect(stepWorkload({...row,gaps:['Partial coverage']},repeated)).toBeUndefined()
+})
+
 it('traces visits without borrowing labels from a different blueprint revision',()=>{
   const [row]=goalEvidence(entry,fixture(),now)
   const detail=caseDetail(row,0,b)!

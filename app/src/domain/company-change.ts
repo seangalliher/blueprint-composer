@@ -105,6 +105,16 @@ export type CompanyChange = {
   copies:{ source:string; id:string; version:number; blueprint:string; revision:number }[]
   edits:z.infer<typeof edit>[]; reviewedBy?:string; rebaseOwner?:string; updated:string
 }
+// The narrow review must show every change the owner would be signing for.
+export function singleRoleReview(plan:CompanyChange, key:string) {
+  const edit=plan.edits[0]
+  const origin=plan.origin
+  return !!origin && !origin.contextual && !origin.simulation && !plan.schedule &&
+    !plan.impact && !plan.reported && !plan.rebaseOwner && plan.copies.length===1 &&
+    plan.edits.length===1 && edit.key===key && !!edit.value.trim() &&
+    plan.baseline.processes[0]?.fields.some(f=>f.key===key && f.value.trim()!==edit.value.trim())
+}
+
 export type ChangeView = { reports: import('./operating-history.js').Report[]; source:Baseline; fingerprint:string; plans:CompanyChange[] }
 
 export function reportedRoles(process:Baseline['processes'][number], report:Report, past:Blueprint, current:Blueprint) {

@@ -36,9 +36,12 @@ company or revision must clear the case selection.
 
 For **Explore a change**, choose a visited step with a responsibility.
 **Improve this step** should show the current role beside the workflow.
-Save a proposed role and return to the same case. Reopen the proposal and
-review the full plan. Confirm it still links to the original review and the
-operating workflow is unchanged. A proposal is a local design. It supplies
+Check how many reported cases reached that step and count repeat visits
+separately. A new role assumes the same paths and makes no claim about
+time saved. Save a proposed role and return to the same case. Reopen it
+and record the local owner review beside the workflow. Verify that a plan
+with additional changes requires the full comparison. Confirm the original
+review stays linked and the operating workflow is unchanged. A proposal is a local design. It supplies
 no evidence about performance after deployment.
 
 ## Questions for reviewers

@@ -13,6 +13,7 @@ import { checkInvoiceOutcomes, inspectionRequest } from './invoice-verification.
 import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { initialProcessCatalog } from '../src/domain/process-catalog.js'
 import { traceExample } from '../src/domain/invoice-trace.js'
+import { singleRoleReview } from '../src/domain/company-change.js'
 import { decisionsForTarget, goalEvidence, reportedCase } from '../src/domain/goal-evidence.js'
 import { exampleRates } from '../src/domain/invoice-cost.js'
 import { measure, type Journal } from '../src/domain/improvements.js'
@@ -207,6 +208,7 @@ it('creates one local plan per current outcome decision without copying private 
     expect(store.companyChanges(peer.id).plans).toHaveLength(0)
     const [plan]=create().plans
     expect(plan.origin).toMatchObject({...input.review,simulation:false,contextual:false})
+    expect(singleRoleReview(plan,'missing')).toBe(false)
     expect(JSON.stringify(plan)).not.toMatch(/Review incorrect decisions|All exceptions|copilotstudio\.microsoft\.com/)
     expect(()=>create()).toThrow()
     store.changeCompanyPlan(company,{action:'discard',id:plan.id,version:plan.version})
@@ -243,6 +245,12 @@ it('keeps a visited step assignment in one proposal tied to the current review',
     const [plan]=draft({}).plans
     expect(plan.edits).toEqual([{key:JSON.stringify([trace.process,trace.blueprint,'role:'+step]),value:'Controller'}])
     expect(plan.origin).toMatchObject({...input.review,simulation:false,contextual:false})
+    const key=plan.edits[0].key
+    expect(singleRoleReview(plan,key)).toBe(true)
+    expect(singleRoleReview(plan,'another step')).toBe(false)
+    expect(singleRoleReview({...plan,edits:[...plan.edits,{key:'policy',value:'New policy'}]},key)).toBe(false)
+    expect(singleRoleReview({...plan,schedule:{owner:'Controller',start:'2026-02-01',end:'2026-03-01'}},key)).toBe(false)
+    expect(singleRoleReview({...plan,origin:undefined},key)).toBe(false)
     expect(()=>draft({})).toThrow()
     expect(store.companyChanges(company).plans).toHaveLength(1)
     expect(store.companyChanges(company).source).toEqual(source)
