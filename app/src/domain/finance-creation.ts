@@ -19,11 +19,15 @@ export function companyRecord(scope:CreationScope,profile:unknown){
   }
   return fields
 }
+// Local diagnostics only. Never persist service text, field names or error details.
+const creationFailure=z.enum(['timeout','transport','protocol','tool','response','success','count','errors','citations','session','metadata','scope','receipt'])
+export type CreationFailure=z.infer<typeof creationFailure>
 export const attempt=z.strictObject({
   selection:creationScope,host:z.string().min(1),tenant:z.guid(),started:z.iso.datetime(),
   state:z.enum(['pending','acknowledged','confirmed','uncertain']),
+  failure:creationFailure.optional(),
   reconciledAt:z.iso.datetime().optional(),
-}).refine(a=>!a.reconciledAt || (a.state==='confirmed' && Date.parse(a.reconciledAt)>=Date.parse(a.started)))
+}).refine(a=>!a.failure || a.state==='uncertain').refine(a=>!a.reconciledAt || (a.state==='confirmed' && Date.parse(a.reconciledAt)>=Date.parse(a.started)))
 export type Attempt=z.infer<typeof attempt>
 export type EntityPreview={
   ledger?:boolean

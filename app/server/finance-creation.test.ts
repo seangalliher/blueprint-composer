@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync,rmSync,writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect,it } from 'vitest'
+import { expect,it,vi } from 'vitest'
 import { ledgerSelection } from '../src/domain/ledger-check.js'
 import { companyRecord,type Attempt } from '../src/domain/finance-creation.js'
 import { erpSession,creationEnabled } from './erp-mcp.js'
@@ -20,7 +20,7 @@ const scope={id:randomUUID(),version:1,entity:'NW02',environment:randomUUID(),af
 const target={tenantId:randomUUID(),clientId:randomUUID(),environment:scope.environment,
   sandbox:true as const,companyId:'DAT',host:'demo.operations.dynamics.com'}
 const account={username:'tester',tenant:target.tenantId,token:'test-token'}
-function fixture(mode='ok',initial?:Attempt){
+function fixture(mode='ok',initial?:Attempt,onCreate?:()=>void){
   let saved=initial
   let seen=mode==='existing'||mode==='different'
   let writes=0
@@ -55,12 +55,17 @@ function fixture(mode='ok',initial?:Attempt){
       expect(saved?.state).toBe('pending')
       expect(params.arguments).toEqual({odataPath:'LegalEntities',entityDefinitionsJson:JSON.stringify([companyRecord(scope,profile)])})
       seen=true
-      if(mode==='lost')throw Error()
+      onCreate?.()
+      init?.signal?.throwIfAborted()
+      if(mode==='lost')throw Error('private failure')
+      if(mode==='tool')return response({isError:true,content:[{type:'text',text:'private message'}]})
+      if(mode==='malformed')return response({content:[{type:'text',text:'private text'}]})
+      if(mode==='rpc')return Response.json({jsonrpc:'2.0',id,error:{message:'private message'}})
       if(mode.startsWith('metadata'))return response({content:[{type:'text',text:JSON.stringify({
         SessionId:mode==='metadata invalid'?'invalid':randomUUID(),
         Result:{SuccessCount:mode==='metadata count'?0:1,Errors:mode==='metadata error'?['failed']:[],
-          DeepLinks:[{Url:'https://example.invalid',Label:'Example'}]},
-        ...(mode==='metadata warning'?{Warning:'partial'}:{}),
+          DeepLinks:[{Url:'https://example.invalid',Label:mode==='metadata link'?'':'Example'}]},
+        ...(mode==='metadata warning'?{privateField:'partial'}:{}),
       })}]})
       return reply({SuccessCount:1,Errors:[]})
     }
@@ -84,6 +89,7 @@ function fixture(mode='ok',initial?:Attempt){
       profile:()=>profile,previous:()=>saved,save:value=>{
         if(saved && value.state==='pending')throw Error()
         if(saved?.state==='acknowledged' && value.state==='uncertain')throw Error()
+        if(mode==='save failure' && value.state==='acknowledged')throw Error('private failure')
         saved=value
       },enabled:()=>signed,
       inspect:(t,s,p,token,signal,valid)=>inspectCreation(t,s,p,token,signal,valid,send),
@@ -146,6 +152,45 @@ it.each(['ok','lost','drift'])('reserves, submits once and checks the result · 
   expect((await f.preview()).approval).toBeUndefined()
   expect(f.state().writes).toBe(1)
 })
+it.each(['slow','timeout'])('bounds the single submission independently of preflight and readback · %s',async mode=>{
+  const limits:AbortController[]=[]
+  const timeout=vi.spyOn(AbortSignal,'timeout').mockImplementation(()=>{
+    const limit=new AbortController()
+    limits.push(limit)
+    return limit.signal
+  })
+  try{
+    const f=fixture(mode,undefined,()=>{
+      limits[1].abort()
+      if(mode==='timeout')limits[2].abort()
+    })
+    f.permit()
+    const {approval,id}=await f.preview()
+    const value=await f.run({action:'create',approval,id,code:scope.entity,ownerConfirmed:true})
+    expect(timeout.mock.calls.map(([ms])=>ms)).toEqual(mode==='slow'?[30000,30000,90000,30000]:[30000,30000,90000])
+    expect(value.state).toBe(mode==='slow'?'created':'stopped')
+    if(mode==='timeout')expect(f.state().saved).toMatchObject({state:'uncertain',failure:'timeout'})
+    expect(f.state().writes).toBe(1)
+  }finally{timeout.mockRestore()}
+})
+it.each([
+  ['lost','transport'],['tool','tool'],['malformed','response'],['rpc','protocol'],['save failure','receipt'],
+  ['metadata link','citations'],['metadata warning','metadata'],['metadata count','count'],
+  ['metadata invalid','session'],['metadata error','errors'],
+])('retains only a fixed category after an uncertain submission · %s',async(mode,failure)=>{
+  const f=fixture(mode)
+  f.permit()
+  const {approval,id}=await f.preview()
+  const value=await f.run({action:'create',approval,id,code:scope.entity,ownerConfirmed:true})
+  expect(value.state).toBe('stopped')
+  const receipt=f.state().saved
+  expect(receipt).toMatchObject({state:'uncertain',failure})
+  const reopened=await fixture('existing',receipt).preview()
+  expect(reopened.approval).toBeUndefined()
+  expect(reopened.plan.attempt).toEqual(receipt)
+  expect(JSON.stringify([value,reopened])).not.toContain('private')
+  expect(f.state().writes).toBe(1)
+})
 it.each(['metadata','metadata count','metadata error','metadata warning','metadata invalid'])('requires a full acknowledgement despite citations · %s',async mode=>{
   const f=fixture(mode)
   f.permit()
@@ -173,6 +218,29 @@ it.each(['changed','race','revoked','wrong code','wrong approval','no owner'])('
     code:mode==='wrong code'?'BAD':scope.entity,ownerConfirmed:mode!=='no owner'})
   expect(result.state).toBe('stopped')
   expect(f.state().writes).toBe(0)
+})
+it('retains an uncertain category through restart without enabling another submission',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'creation-detail-'))
+  let store=new BlueprintStore(dir,[])
+  try{
+    const {id}=store.startFinanceCompany({name:'North',entity:'NW02',owner:'Owner',country:'US',currency:'USD',
+      ledger:'Shared',calendar:'Fiscal',paths:['Record to report'],version:1,id:'core-finance'})
+    const first=store.companyDesign(id)
+    const base=first.history[0].draft
+    const draft={...base,core:{...base.core,environmentId:target.environment,profile}}
+    const saved=store.saveCompanyDesign({company:id,reviewed:false,draft,previous:1,fingerprint:first.fingerprint})
+    const selection=ledgerSelection(saved,true)!
+    const entry={selection,host:target.host,tenant:target.tenantId,state:'pending' as const,started:new Date().toISOString()}
+    expect(()=>store.saveCreationAttempt({...entry,failure:'timeout'})).toThrow()
+    store.saveCreationAttempt(entry)
+    store.saveCreationAttempt({...entry,state:'uncertain',failure:'timeout'})
+    store.close()
+    store=new BlueprintStore(dir,[])
+    expect(store.creationAttempt(selection,target)).toEqual({...entry,state:'uncertain',failure:'timeout'})
+    expect(()=>store.saveCreationAttempt(entry)).toThrow()
+    expect(()=>store.saveCreationAttempt(entry,true)).toThrow()
+    expect(()=>store.saveCreationAttempt({...entry,state:'acknowledged'})).toThrow()
+  }finally{store.close();rmSync(dir,{recursive:true,force:true})}
 })
 it('binds the sandbox permit and keeps the reservation across restart and revisions',()=>{
   const dir=mkdtempSync(join(tmpdir(),'creation-'))
