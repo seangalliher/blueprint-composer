@@ -21,6 +21,8 @@ import { templateLayers } from '../domain/template-layers'
 import { collectionFit } from '../domain/collection-fit'
 import { CompanyFit, CollectionRequirements } from './LayerReview'
 import { ProcessStages, ProcessLifecycle, type Stage } from './ProcessLifecycle'
+import { CompanyGoals } from './CompanyGoals'
+import { PerformanceCanvas } from './PerformanceCanvas'
 import { useCompanyGoals } from './useCompanyGoals'
 import { traceGoals } from '../domain/goal-trace'
 import { companyIndex } from '../ui/company-index'
@@ -114,6 +116,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   const [term,search]=useState('')
   const [reveal,revealItem]=useState(0)
   const inspectorRef=useRef<HTMLElement>(null)
+  const canvasRef=useRef<HTMLDivElement>(null)
   const [collapsed,collapse]=useState(false)
   const [filter,filterTree]=useState('')
   const searchBox=useRef<HTMLInputElement>(null)
@@ -130,7 +133,8 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
     window.addEventListener('keydown',find)
     return ()=>window.removeEventListener('keydown',find)
   },[company,library,sample])
-  const [showMap,mapView]=useState(false)
+  const [mapRequested,mapView]=useState(false)
+  const [manualView,setManualView]=useState(false)
   const [workflow,showWorkflow]=useState<boolean>()
   const {companies,adoptions}=directory
   const org=companies.find(c=>c.id===company)
@@ -167,7 +171,12 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   const assets=useExistingAssets(sample || !org || library)
   const mode:DirectoryChoice=choice?.company===company ? choice : {company,item:'company',lens:'All'}
   const update=(patch:Partial<DirectoryChoice>)=>{
-    if(patch.item){inspectResult(undefined);revealItem(n=>n+1)}
+    if(patch.item){
+      canvasRef.current?.scrollTo({top:0})
+      setManualView(false)
+      inspectResult(undefined)
+      revealItem(n=>n+1)
+    }
     setChoice({...mode,...patch})
   }
   const matches=(s:string)=>s.toLowerCase().includes(term.trim().toLowerCase())
@@ -502,21 +511,42 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   const areaFocus=picked.area??''
   const floor=groups.includes(areaFocus)?areaFocus:''
 
+  // A tree click sets the initial canvas. A view switch keeps the same tree selection.
+  const goalView=picked.key==='strategy' || picked.key==='goals' ? picked.key :
+    picked.key.startsWith('goal:') ? picked.key as `goal:${string}` : undefined
+  const context=!!goalView || picked.key==='performance'
+  const showingContext=context && !manualView
+  const system=picked.key==='core' || picked.key==='finance'
+  const capability=picked.key==='capabilities' || picked.key.startsWith('capability:')
+  const showMap=manualView ? mapRequested : picked.key==='processes' ||
+    (mapRequested && !areaFocus && !context && !system && !capability)
+  const linkedRooms=new Set((picked.key==='capabilities'?capabilities:[picked]).flatMap(node=>node.rooms??[]))
+  const linkedAreas=new Set(capability?local.filter(p=>linkedRooms.has(p.id)).map(p=>p.businessArea):[])
+  const emptyArea=picked.key.startsWith('area:') && !floor
+  const focusAreas=system ? areas.filter(name=>planned.some(path=>path===name))
+    : capability ? areas.filter(name=>linkedAreas.has(name))
+    : emptyArea ? [areaFocus] : undefined
+  const floorMessage=system ? plan?.failed?'Company settings unavailable':!plan?'Loading company settings…':
+      !focusAreas?.length?'No Finance areas in this model':picked.key==='core'?'Dynamics 365 Finance':'Finance setup by business area'
+    : capability ? goals.failed?'Company goals unavailable':model===undefined?'Loading capabilities…':
+      model && !linkedGoals?'Company profile changed. Review capability links.':
+      !capabilities.length?'No capabilities defined yet':!focusAreas?.length?'No current process links':picked.title
+    : emptyArea ? areaFocus+' · No processes yet' : ''
   const scope=floor?local.filter(p=>p.businessArea===floor):local
-  const scopedMatches=visible.filter(p=>(!picked.rooms?.length || picked.rooms.includes(p.id) || !!current) && (!floor || p.businessArea===floor) && (!object && mode.lens==='All' || related.has(p.id)))
+  const scopedMatches=visible.filter(p=>(!focusAreas || focusAreas.includes(p.businessArea)) && (!picked.rooms?.length || picked.rooms.includes(p.id) || !!current) && (!floor || p.businessArea===floor) && (!object && mode.lens==='All' || related.has(p.id)))
   // One related room can be highlighted without changing the item in the inspector.
   const focusedRoom=current?.id ?? ((object || picked.rooms?.length===1) && scopedMatches.length===1?scopedMatches[0].id:undefined)
   const canInspect=current && design && !!design.nodes.length && !object && !rehearsal.active &&
     scopedMatches.some(p=>p.id===current.id)
   const inspecting=!!canInspect && !!workflow
-  const areaList=floor?[floor]:areas
-  const showPlanned=(!!current || !picked.rooms?.length) && !floor && !object && !term && mode.lens==='All'
+  const areaList=focusAreas??(floor?[floor]:areas)
+  const showPlanned=!!focusAreas || (!!current || !picked.rooms?.length) && !floor && !object && !term && mode.lens==='All'
   const inspectArea=(area:string)=>{
     if(!groups.includes(area))return inspectSettings(area)
     overview(area)
   }
   function goalAt(id:string){
-    showLayer('Strategy')
+    setManualView(false)
     requestAnimationFrame(()=>{
       const row=document.getElementById('company-result-'+id)
       const group=row?.closest('details')
@@ -572,7 +602,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
         </footer>
       </section>
       {tool?<section className="desk-layer desk-tool" aria-label="Workspace content">{tool}</section>:layer!=='Processes'? <section className="desk-layer">{workspace(goals)}</section> : <>
-        <div className="desk-canvas" data-focus-item={picked.key}>
+        <div ref={canvasRef} className="desk-canvas" data-focus-item={picked.key}>
           <div className="desk-path" aria-label="Canvas selection" role="group">
             <button onClick={()=>overview()}>{companyName}</button>
             {(current || floor) && <><ChevronRight/><button onClick={()=>overview(current?.businessArea || floor)}>{current?.businessArea || floor}</button></>}
@@ -580,7 +610,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
             {object && <><ChevronRight/><span>{object.title}</span></>}
             {!current && !object && picked.key!=='company' && picked.title!==floor && <><ChevronRight/><span>{picked.title}</span></>}
           </div>
-          {plan?.revision && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
+          {plan?.revision && !context && !focusAreas && picked.key!=='processes' && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
             <>
               {!local.length && <div className="desk-modes" role="group" aria-label="Company design view">
                 <button aria-pressed={!seePlan} onClick={()=>reviewPlan(false)}><Box/>Building</button>
@@ -588,17 +618,40 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
               </div>}
               {!seePlan && <FinancePreview saved paths={planned} disabled={false} toggle={inspectSettings}/>}
               <div hidden={!seePlan}><FinanceModel refreshBuild={()=>reloadBuild(n=>n+1)} view={plan.view} revision={plan.revision} entity={org?.entity ?? ''} open={setSetup}/></div>
-            </> : local.length>0 ? <>
+            </> : local.length>0 || context || focusAreas || picked.key==='processes' ? <>
+            {local.length>0 && <>
             <div className="desk-modes" role="group" aria-label="Process view">
-              <button aria-pressed={!inspecting && !showMap && spatial} onClick={()=>{showWorkflow(false);mapView(false);setSpatial(true)}}><Box/>3D Explorer</button>
-              <button aria-pressed={!inspecting && showMap} onClick={()=>{showWorkflow(false);mapView(true)}}><Network/>Process map</button>
-              <button aria-pressed={!inspecting && !showMap && !spatial} onClick={()=>{showWorkflow(false);mapView(false);setSpatial(false)}}><ListTree/>Hierarchy</button>
+              {context && <button aria-pressed={showingContext} onClick={()=>setManualView(false)}>{picked.title}</button>}
+              <button aria-pressed={!showingContext && !inspecting && !showMap && spatial} onClick={()=>{setManualView(true);showWorkflow(false);mapView(false);setSpatial(true)}}><Box/>3D Explorer</button>
+              <button aria-pressed={!showingContext && !inspecting && showMap} onClick={()=>{setManualView(true);showWorkflow(false);mapView(true)}}><Network/>Process map</button>
+              <button aria-pressed={!showingContext && !inspecting && !showMap && !spatial} onClick={()=>{setManualView(true);showWorkflow(false);mapView(false);setSpatial(false)}}><ListTree/>Hierarchy</button>
               {canInspect && <button aria-pressed={inspecting} onClick={()=>showWorkflow(true)}><Workflow/>Workflow</button>}
               {rehearsal.controls}
-              {!inspecting && <XRay active={object?.id} value={mode.lens} change={lens=>{update({lens,item:'company'});navigate(company)}}/>}
+              {!showingContext && !inspecting && <XRay active={object?.id} value={mode.lens} change={lens=>{update({lens,item:'company'});navigate(company)}}/>}
             </div>
             {rehearsal.panel}
-            {scopedMatches.length===0 ? <div className="desk-empty"><h2>No matches in this view</h2><button onClick={()=>overview()}>Show the company</button></div>
+            </>}
+            {focusAreas && <section className="canvas-focus" aria-label="Business area connections" data-empty={!focusAreas.length}>
+              <strong>{floorMessage}</strong>
+              {capability && !focusAreas.length && !goals.failed && model!==undefined &&
+                <span>Link a capability to a process in company goals to see the business areas it supports.</span>}
+              {!emptyArea && focusAreas.map(name=><button key={name} onClick={()=>overview(name)}>
+                <Layers/>Floor {areas.indexOf(name)+1} · {name}</button>)}
+            </section>}
+            {showingContext && org ? goalView ?
+              <CompanyGoals key={picked.key} company={org} goals={goals} canvas={goalView} choose={select}
+                processes={local.flatMap(p=>{
+                  const b=blueprints.find(b=>b.id===p.blueprintId)
+                  return b?[{name:p.name,processId:p.id,processVersion:p.version,blueprintId:b.id,blueprintVersion:b.version}]:[]
+                })}/>
+              : <PerformanceCanvas company={org} goals={goals} local={local} blueprints={blueprints} areas={areas}
+                  select={id=>{
+                    const outcome=findItem(nodes,'outcome:'+id)
+                    if(outcome)choose(outcome)
+                  }}/>
+              : focusAreas && !focusAreas.length ? null
+              : !local.length && !focusAreas ? <div className="desk-empty"><h2>No processes yet</h2></div>
+              : scopedMatches.length===0 && !focusAreas ? <div className="desk-empty"><h2>No matches in this view</h2><button onClick={()=>overview()}>Show the company</button></div>
               : inspecting && current && design ? <section className="desk-workflow" aria-label="Workflow design">
                 <div className="desk-workflow-title">
                   <strong>Design v{design.version}</strong>
@@ -608,10 +661,11 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
                 </div>
                 {diagram(current,design)}
               </section>
+              : showMap && !scopedMatches.length ? <div className="desk-empty">No processes to map yet</div>
               : showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={focusedRoom} choose={select} failed={handoffs.failed}/>
               : spatial ? <CompanyCutaway company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
                 (!rehearsal.active || rehearsal.leg?.id===l.id) &&
-                (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} highlight={areaFocus} local={local} designs={blueprints} areas={areas} showPlanned={showPlanned} visible={scopedMatches} selected={focusedRoom} select={select} inspect={inspectArea}/>
+                (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} highlight={areaFocus} focusAreas={focusAreas} local={local} designs={blueprints} areas={areas} showPlanned={showPlanned} visible={scopedMatches} selected={focusedRoom} select={select} inspect={inspectArea}/>
               : <div className="desk-plan">{areaList.map(area=>{
                 const inArea=scopedMatches.filter(p=>p.businessArea===area)
                 if(showPlanned && !groups.includes(area))return <section key={area}><h3>{area} · No processes yet</h3>

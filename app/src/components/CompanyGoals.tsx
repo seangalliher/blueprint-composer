@@ -16,6 +16,7 @@ import './Strategy.css'
 
 type Props = {
   goals: ReturnType<typeof useCompanyGoals>
+  canvas?: 'strategy' | 'goals' | `goal:${string}`
   seed?: Strategy
   owner?: string
   company: Company
@@ -43,7 +44,7 @@ const capability = () => ({
   processes: [] as ProcessLink[],
 })
 
-export function CompanyGoals({ company, processes, selected, choose, goals, seed, owner }: Props) {
+export function CompanyGoals({ company, processes, selected, choose, goals, seed, owner, canvas }: Props) {
   const { model, saved: setModel } = goals
   const [draft, setDraft] = useState<BusinessModel>()
   const [copied, setCopied] = useState('')
@@ -61,6 +62,7 @@ export function CompanyGoals({ company, processes, selected, choose, goals, seed
     return p && sameRevision(p, link) ? p : undefined
   }
   const capabilities = new Map(model?.capabilities.map(c => [c.id, c]))
+  const objectives = model?.objectives.filter(o => !canvas?.startsWith('goal:') || canvas === 'goal:' + o.id)
   const previous = model && model.companyVersion !== company.version
   const copy = () => {
     if (!seed || !find(seed) || seed.processId !== selected || previous) return
@@ -105,10 +107,16 @@ export function CompanyGoals({ company, processes, selected, choose, goals, seed
   return (
     <section className="company-goals" aria-label="Company goals">
       <div className="pf-between">
-        <strong>
+        {canvas ? <div className="canvas-direction">
+          <small>{canvas==='strategy'?'Company strategy':'Objectives and key results'}</small>
+          <h2>{canvas==='strategy' ? model?.strategy ?? 'What should '+companyLabel(company)+' achieve?'
+            : model ? (canvas==='goals'?companyLabel(company):objectives?.[0]?.name) : 'No objectives yet'}</h2>
+          {!model && <p>{canvas==='strategy'?'Set a direction, then connect it to the work that supports it.'
+            :'Define an objective, who owns it and how you’ll measure progress.'}</p>}
+        </div> : <strong>
           {model?.strategy ??
             'What should ' + companyLabel(company) + ' achieve?'}
-        </strong>
+        </strong>}
         <div className="model-actions">
           {model && (
             <GoalHistory current={model} company={companyLabel(company)} />
@@ -127,19 +135,25 @@ export function CompanyGoals({ company, processes, selected, choose, goals, seed
       {model && (
         <details open>
           <summary>Company objectives · Revision {model.version}</summary>
-          {model.objectives.map((o) => (
+          {objectives?.map((o) => (
             <div className="goal-row" key={o.id}>
               <div>
+                {canvas && <small className="goal-caption">Objective</small>}
                 <strong>{o.name}</strong>
                 <small>{o.owner}</small>
               </div>
               <div>
                 {o.results.map((r) => (
                   <div key={r.id} id={'company-result-' + r.id} tabIndex={-1} className="company-result">
-                    <strong>
-                      {r.metric} · {r.baseline} → {r.target}
-                    </strong>{' '}
-                    · {r.period}
+                    {canvas && canvas!=='strategy' ? <>
+                      <strong>{r.metric} · {r.period}</strong>
+                      <small className="goal-caption">Baseline → Target</small>
+                      <strong className="result-target">{r.baseline} → {r.target}</strong>
+                    </> : <>
+                      {canvas && <small className="goal-caption">Key result</small>}
+                      <strong>{r.metric} · {r.baseline} → {r.target}</strong> · {r.period}
+                    </>}
+                    {canvas && r.capabilities.length>0 && <small className="goal-caption">Capabilities and processes</small>}
                     {r.capabilities
                       .map(id => capabilities.get(id)!)
                       .map((c) => (

@@ -150,14 +150,16 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
         const list=round?spheres:boxes
         list.push({position:new Vector3(x,y+dy,z),size:new Vector3(w,h,d),color,id})
       }
+      const band=floor.highlighted?gold:green
+      const thickness=floor.highlighted?.12:.035
       if(assembled){
         put(0,-.115,0,width+.12,.15,2.54,steel)
         put(0,-.026,0,width+.14,.03,2.56,paper)
-        put(0,-.1,1.28,width+.1,.035,.04,green)
+        put(0,-.1,1.28,width+.1,thickness,.04,band)
       }else{
         put(0,-.19,0,width+.38,.26,depth+.38,steel)
         put(0,-.055,0,width+.4,.08,depth+.4,paper)
-        put(0,-.15,depth/2+.2,width+.28,.05,.05,green)
+        put(0,-.15,depth/2+.2,width+.28,floor.highlighted?.12:.05,.05,band)
         for(const x of [-1,1])for(const z of [-1,1]){
           put(x*(width/2+.1),.64,z*(depth/2+.1),.12,1.4,.12,steel)
         }

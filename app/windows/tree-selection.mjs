@@ -105,6 +105,31 @@ export async function verifyTree(page,shot){
     await row.click()
     await check(row,name)
     seen.add(key)
+    if(key==='strategy'||key==='goals'){
+      const goals=canvas.getByRole('region',{name:'Company goals'})
+      await expect(goals).toContainText(key==='strategy'?'What should Summit Components achieve?':'No objectives yet')
+      await expect(goals.getByRole('button',{name:'Set company goals'})).toBeVisible()
+      await shot('Tree-'+key)
+    }
+    if(key==='performance'){
+      await expect(canvas).toContainText('No results yet')
+      await shot('Tree-performance')
+    }
+    if(key==='processes'){
+      await expect(canvas.locator('.company-map')).toContainText('Invoice exception triage')
+      await shot('Tree-process-map')
+    }
+    if(key==='capabilities')await expect(canvas).toContainText('No capabilities defined yet')
+    if(key==='core'||key==='finance'){
+      await expect(canvas.locator('.scene-floors [data-selected=true]')).toHaveText([
+        'Floor 1 · Record to report · No processes yet','Floor 2 · Source to pay'])
+    }
+    if(key==='area:Record to report'){
+      await expect(canvas.locator('.scene-floors button')).toHaveText(['Floor 1 · Record to report · No processes yet'])
+      await expect(canvas.locator('.room-grid')).toHaveCount(0)
+      if(process.argv.includes('--require-3d'))await expect(canvas.locator('.company-cutaway canvas')).toHaveAttribute('data-solid-floors','1',{timeout:15000})
+      await shot('Tree-empty-area')
+    }
     const arrow=row.locator('..').locator('.model-arrow')
     if(await arrow.count()){
       if(await arrow.getAttribute('aria-expanded')==='true')await arrow.click()

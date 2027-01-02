@@ -83,7 +83,7 @@ function Transfer({leg,d}:{leg:Leg;d:string}){
   return <circle className="route-transfer" ref={dot} r="8" data-paused-fraction={leg.since===undefined?leg.elapsed/leg.duration:undefined}/>
 }
 
-export function CompanyCutaway({compact,showPlanned,company,angles,overlay,counts,routes,leg,shared,area,highlight,areas,local,visible,designs,selected,select,inspect}:{
+export function CompanyCutaway({compact,showPlanned,company,angles,overlay,counts,routes,leg,shared,area,highlight,focusAreas,areas,local,visible,designs,selected,select,inspect}:{
   compact?:boolean
   showPlanned?:boolean
   company:string
@@ -95,6 +95,7 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
   shared:boolean
   area:string
   highlight?:string
+  focusAreas?:string[]
   areas:string[]
   local:Room[]
   visible:Room[]
@@ -109,7 +110,9 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
   const [large,enlarge]=useState(false)
   const canvas=useRef<HTMLCanvasElement>(null)
   const scene=useRef<SceneHandle | undefined>(undefined)
-  const floors=useMemo(()=>companyFloors(areas,local,new Set(visible.map(r=>r.id)),designs).filter(f=>!area || f.name===area),[area,areas,local,visible,designs])
+  const floors=useMemo(()=>companyFloors(areas,local,new Set(visible.map(r=>r.id)),designs)
+    .filter(f=>focusAreas?focusAreas.includes(f.name):!area || f.name===area)
+    .map(f=>focusAreas?{...f,highlighted:true}:f),[area,focusAreas,areas,local,visible,designs])
   const [isolation,isolate]=useState('')
   const addresses=new Map(floors.flatMap(f=>f.rooms.filter(r=>r.matched).map(r=>
     [r.id,'Floor '+f.level+' · Room '+r.number+' · '+r.name] as const)))
@@ -122,8 +125,9 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
   const shown=useMemo(()=>single?[single]:options,[single,options])
   const levels=useMemo(()=>{
     const partners=new Set(shown.flatMap(r=>r.from===selected?[r.to]:r.to===selected?[r.from]:[]))
+    if(!visible.length && focusAreas)return floors.slice(0,3)
     return sceneWindow(floors,selected,partners)
-  },[floors,selected,shown])
+  },[floors,selected,shown,focusAreas,visible.length])
   const [spread,spreadFloors]=useState(false)
   const multiRow=levels.some(f=>f.rooms.length>3)
   const separate=multiRow || (levels.length>1 && spread)
@@ -131,7 +135,7 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
   const [anchors,project]=useState<Anchor[]>([])
   const pick=useRef(select)
   useLayoutEffect(()=>{pick.current=select},[select])
-  const available=!!visible.length
+  const available=!!visible.length || (!!focusAreas && floors.length>0)
   useEffect(()=>{
     const target=canvas.current
     if(!target || !available)return
@@ -220,12 +224,12 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
         </button>
       })}
       <div className="scene-floors">
-        {levels.filter(f=>showPlanned || f.rooms.length).map(floor=><button key={floor.level} onClick={()=>inspect(floor.name)} data-selected={floor.name===highlight || floor.rooms.some(room=>room.id===selected && room.matched)}>
+        {levels.filter(f=>showPlanned || f.rooms.length).map(floor=><button key={floor.level} onClick={()=>inspect(floor.name)} data-selected={floor.highlighted || floor.name===highlight || floor.rooms.some(room=>room.id===selected && room.matched)}>
           Floor {floor.level} · {floor.name}{!floor.rooms.length && " · No processes yet"}
         </button>)}
       </div>
     </div>
-    {model && <p className="scene-guide">{hover || (arrows.length?'Arrows show proposed process handoffs.':shared?'Shared use across processes · Lines show where the same object is used.':pins.length?'Select a marker to see the mapped objects.':'Drag to rotate. Select a room to explore a process.')}{furnished && !hover && ' Interiors are illustrative.'}</p>}
+    {model && <p className="scene-guide">{hover || (!visible.length?'Drag to rotate.':arrows.length?'Arrows show proposed process handoffs.':shared?'Shared use across processes · Lines show where the same object is used.':pins.length?'Select a marker to see the mapped objects.':'Drag to rotate. Select a room to explore a process.')}{furnished && !hover && ' Interiors are illustrative.'}</p>}
     {mode==='drawing' && <p>Showing a drawing because interactive 3D is unavailable.</p>}
     {options.length>0 && <div className="room-directions" role="group" aria-label="Proposed process handoffs">
       {options.length>1 && <select aria-label="Show handoff" value={single?.key??''} onChange={e=>isolate(e.target.value)}>

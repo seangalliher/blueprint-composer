@@ -6,7 +6,7 @@ export type Space = {
   id:string; name:string; number:number; matched:boolean; revision?:number
   agents:number; links:number
 }
-export type Floor = { name:string; level:number; rooms:Space[] }
+export type Floor = { name:string; level:number; rooms:Space[]; highlighted?:boolean }
 
 // Input is already scoped to a single company. No workflow URLs, instructions or
 // connection details belong in a scene. Assign addresses before applying search.

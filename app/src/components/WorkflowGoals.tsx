@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { companyLabel, type Company } from '../domain/companies'
 import type { Blueprint } from '../domain/contracts'
 import { sampleMeasures, decisionsForTarget, goalEvidence, workflowEvidence } from '../domain/goal-evidence'
 import { traceGoals } from '../domain/goal-trace'
-import type { Journal, Sample } from '../domain/improvements'
+import type { Sample } from '../domain/improvements'
 import type { TreeEntry } from '../domain/object-tree'
 import type { ManagedProcess, WorkflowLink } from '../domain/process-catalog'
-import { requestJson } from '../ui/workbench'
+import { useReports } from './useReports'
 import { useCompanyGoals } from './useCompanyGoals'
 
 function CaseMeasures({sample}: {sample:Sample}) {
@@ -17,20 +17,6 @@ function CaseMeasures({sample}: {sample:Sample}) {
     <span>Cases with repeated steps · {repeated} of {sample.summary.count}</span>
     <span>Reported incorrect · {incorrect} · No verdict · {unknown}</span>
   </>
-}
-
-function useReports(process: string | undefined) {
-  const [journal, set] = useState<Journal | null>()
-  useEffect(() => {
-    if (!process) return
-    const controller = new AbortController()
-    const {signal} = controller
-    requestJson<Journal>('/api/invoice-journal/' + encodeURIComponent(process), {signal})
-      .then(j => { if (!signal.aborted) set(j) })
-      .catch(() => { if (!signal.aborted) set(null) })
-    return () => controller.abort()
-  }, [process])
-  return journal
 }
 
 type ContributionProps = { process: ManagedProcess; blueprint: Blueprint } & (
