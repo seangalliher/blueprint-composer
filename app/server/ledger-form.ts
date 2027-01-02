@@ -88,11 +88,11 @@ function matchingRow(data:unknown,column:string,want:string){
   return matches[0]
 }
 
-export async function fillLedger(scope:CreationScope,call:Call,checkEmpty:()=>Promise<void>,rowType:NonNullable<ReturnType<typeof ledgerTools>>){
+export async function fillLedger(scope:CreationScope,call:Call,verifyInitialState:()=>Promise<void>,rowType:NonNullable<ReturnType<typeof ledgerTools>>){
   await call('form_open_menu_item',{name:'Ledger',type:'Display',companyId:scope.entity})
   // Opening the form can coincide with an empty ledger becoming visible.
   // Check again before any selection, and keep the independent pre-save check.
-  await checkEmpty()
+  await verifyInitialState()
   for(const [field,want] of Object.entries(ledgerRecord(scope))){
     const column=field.endsWith('Currency')?'Sel':'SysGen_Name'
     const lookup=await call('form_open_lookup',{lookupName:'Ledger_'+field})
@@ -106,7 +106,7 @@ export async function fillLedger(scope:CreationScope,call:Call,checkEmpty:()=>Pr
     const rowNumber=rowType==='string'?String(index):index
     await call('form_select_grid_row',{gridName:'Grid',rowNumber,marking:'Marked'})
   }
-  await checkEmpty()
+  await verifyInitialState()
   const result=await call('form_save_form',{})
   if(typeof result!=='string' || !/^Form Ledger_form (?:was )?saved successfully\.?$/i.test(result.trim()))throw Error()
 }

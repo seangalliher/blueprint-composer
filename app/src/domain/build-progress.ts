@@ -36,7 +36,9 @@ export function buildMessage(progress:BuildProgress){
     return 'Finance acknowledged the ledger. Choose Inspect initial ledger to verify it without resubmitting.'
   if([company,ledger].some(step=>step && step.state!=='confirmed'))
     return 'Reconcile the previous submission in Finance. Another submission is blocked.'
-  if(progress.inspection)return ledgerFinding(progress.inspection)+'. Review the initial ledger with your Finance owner.'
+  if(progress.inspection)return ledgerFinding(progress.inspection)+(progress.inspection.finding==='blank'
+    ? '. Inspect the initial ledger again to review the proposed settings before configuring it.'
+    : '. Review the initial ledger with your Finance owner.')
   if(check && Object.values(check.comparison).includes(false))
     return 'The last comparison found differences. Review the affected settings before continuing.'
   if([company,ledger].some(step=>step && !step.current))

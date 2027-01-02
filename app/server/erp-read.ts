@@ -461,9 +461,9 @@ export async function inspectCreation(target:Registration,selected:CreationScope
   const supported=z.tuple([createContract]).safeParse(list.tools.filter(t=>t.name===createTool)).success
   const keys=['LegalEntityId',...recordFields.map(([key])=>key),'AddressCountryRegionISOCode']
   const projection=keys.join(', ')
-  async function observe(){
+  async function observe(fresh=false){
     guard()
-    const lookup=used?await openReader(target,token,signal,send):read
+    const lookup=used || fresh?await openReader(target,token,signal,send):read
     guard()
     const rows=z.array(z.record(z.string(),z.string().nullable())).max(1).parse(
       await lookup("SELECT TOP 2 "+projection+" FROM LegalEntities WHERE LegalEntityId = '"+scope.entity+"'"))
@@ -550,11 +550,12 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
   }
   const found=await observe()
   const blockers:string[]=[]
-  if(found==='blank')blockers.push('All four settings are empty. Ask the Finance owner to review the existing ledger before continuing.')
   if(found==='different')blockers.push('A ledger already exists with different or incomplete settings. No changes allowed.')
-  const session=await openConnection(context,token,signal,send)
+  // Budget for four lookups, selections and independent checks within
+  // the two-minute confirmation. Each individual read stays bounded.
+  const session=await openConnection(context,token,signal,send,90000)
   const rowType=ledgerTools(session.list.tools)
-  if(found==='unseen'){
+  if(found==='unseen' || found==='blank'){
     if(!rowType)blockers.push('Required Finance form tools unavailable.')
     for(const [,,label,table,column,key] of prerequisites.slice(2)){
       guard()
@@ -569,9 +570,12 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
   async function submit(reserve:()=>void){
     guard()
     session.deadline.throwIfAborted()
-    if(!rowType || used || found!=='unseen' || blockers.length)throw Error()
+    if(!rowType || used || (found!=='unseen' && found!=='blank') || blockers.length)throw Error()
     used=true
     reserve()
+    // The form can materialize an empty row on open. Pin the state at
+    // that point so a second change before save is never silently accepted.
+    let openedState:'blank'|'unseen'|undefined
     const formResult=ledgerReplies(scope.entity)
     await fillLedger(scope,async(name,args)=>{
       guard()
@@ -579,7 +583,11 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
       guard()
       return formResult(name,result)
     },async()=>{
-      if(await identity.observe()!=='same' || await observe()!=='unseen')throw Error()
+      if(await identity.observe(true)!=='same')throw Error()
+      const state=await observe()
+      if(state!=='unseen' && state!=='blank')throw Error()
+      if(openedState ? state!==openedState : found==='blank' && state!=='blank')throw Error()
+      openedState=state
     },rowType)
   }
   return {record,blockers,matches:found==='same',ledgerFinding:found,submit,observe}

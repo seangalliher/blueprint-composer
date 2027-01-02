@@ -9,6 +9,8 @@ Use [AD-0124](../architecture/decisions/AD-0124-company-composer-vision.md) as t
 | Pull request | Link the issue and decision, show the affected path working and document remaining gaps. Test the opposite case where an incorrect result would mislead someone. |
 | Release | Walk the installed product from blueprint selection through verified operation and reopening. Compare actual results to the release gate. Record unresolved issues, owner feedback and retests. |
 
+For managed objects, apply [AD-0127](../architecture/decisions/AD-0127-managed-company-objects.md). Can the owner change the existing object from its company model, see every affected consumer, verify what happened and reconcile uncertainty? Keep discovery separate from adoption and record which operations the adapter supports.
+
 ## Visual acceptance check
 
 For each changed screen, compare the working app on the left with the corresponding Company Composer prototype on the right. Capture both at 1440 × 900 with the same company, selection and stage. Use synthetic examples. Record the comparison and any intentional differences in the PR. Keep private references local. Check narrow layouts, keyboard access and dark mode separately.
