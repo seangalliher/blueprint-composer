@@ -24,7 +24,7 @@ const properties={
 function fixture(mode:string){
   let opened=0,saves=0,step=0,interrupted=false
   let current:Attempt|undefined
-  const picked:number[]=[]
+  const picked:(number|string)[]=[]
   const ledger={LegalEntityId:scope.entity,...ledgerRecord(scope)}
   const send:typeof fetch=async(url,init)=>{
     expect(url).toBe('https://demo.operations.dynamics.com/mcp')
@@ -33,7 +33,8 @@ function fixture(mode:string){
     const result=(value:object)=>Response.json({jsonrpc:'2.0',id,result:value})
     if(id===1)return result({protocolVersion:'2025-06-18',capabilities:{tools:{}}})
     if(id===2)return result({tools:Object.entries(properties).map(([name,properties])=>({
-      name,inputSchema:{type:'object',properties},
+      name,inputSchema:{type:'object',properties:name==='form_select_grid_row' && ['string','number','boolean'].includes(mode)
+        ? {...properties,rowNumber:{type:mode}} : properties},
     })).filter(t=>mode!=='missing tool'||t.name!=='form_save_form')})
     const reply=(Result:unknown)=>result({content:[{type:'text',text:JSON.stringify({Result})}]})
     const rows=(...Value:unknown[])=>reply({Value})
@@ -99,7 +100,7 @@ function fixture(mode:string){
   }
   return {run,review,stats:()=>({opened,picked,saves,state:current?.state})}
 }
-it.each(['existing','conflict','missing tool','no receipt'])('keeps existing or ineligible ledgers untouched · %s',async mode=>{
+it.each(['existing','conflict','missing tool','boolean','no receipt'])('keeps existing or ineligible ledgers untouched · %s',async mode=>{
   const f=fixture(mode)
   const result=await f.review()
   if(mode==='no receipt')expect(result.state).toBe('stopped')
@@ -123,16 +124,17 @@ it.each(['interrupted','timeout','drift'])('reinspects the ledger without repeat
   expect(await f.review()).not.toHaveProperty('approval')
   expect(f.stats()).toMatchObject({opened:1,saves:1})
 })
-it.each(['ok','wrong form','race','drift','duplicate','missing row','timeout','swapped action'])('checks all lookups and reconciles once · %s',async mode=>{
+it.each(['ok','string','number','wrong form','race','drift','duplicate','missing row','timeout','swapped action'])('checks all lookups and reconciles once · %s',async mode=>{
   const f=fixture(mode)
   const result=await f.review()
   if(result.state!=='planned'||!result.approval)throw Error()
   expect(result.plan.ledger).toBe(true)
   const command={action:mode==='swapped action'?'create':'ledger',code:scope.entity,id:result.id,approval:result.approval,ownerConfirmed:true}
   const out=await f.run(command)
-  expect(out.state).toBe(mode==='ok'?'created':'stopped')
-  if(mode==='ok')expect(f.stats()).toEqual({opened:1,saves:1,picked:[4,5,6,7],state:'confirmed'})
+  const success=['ok','number','string'].includes(mode)
+  expect(out.state).toBe(success?'created':'stopped')
+  if(success)expect(f.stats()).toEqual({opened:1,saves:1,picked:mode==='string'?['4','5','6','7']:[4,5,6,7],state:'confirmed'})
   else expect(f.stats().state).not.toBe('confirmed')
   expect((await f.run(command)).state).toBe('stopped')
-  expect(f.stats().saves).toBe(['ok','wrong form','drift','timeout'].includes(mode)?1:0)
+  expect(f.stats().saves).toBe(['ok','number','string','wrong form','drift','timeout'].includes(mode)?1:0)
 })

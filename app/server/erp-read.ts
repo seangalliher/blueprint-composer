@@ -417,8 +417,9 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
   const blockers:string[]=[]
   if(found==='different')blockers.push('A ledger already exists with different or incomplete settings. No changes allowed.')
   const session=await openConnection(context,token,signal,send)
+  const rowType=ledgerTools(session.list.tools)
   if(found==='unseen'){
-    if(!ledgerTools(session.list.tools))blockers.push('Required Finance form tools unavailable.')
+    if(!rowType)blockers.push('Required Finance form tools unavailable.')
     for(const [,,label,table,column,key] of prerequisites.slice(2)){
       guard()
       const expected=scope[key]
@@ -432,7 +433,7 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
   async function submit(reserve:()=>void){
     guard()
     session.deadline.throwIfAborted()
-    if(used || found!=='unseen' || blockers.length)throw Error()
+    if(!rowType || used || found!=='unseen' || blockers.length)throw Error()
     used=true
     reserve()
     await fillLedger(scope,async(name,args)=>{
@@ -442,7 +443,7 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
       return formResult(result)
     },async()=>{
       if(await identity.observe()!=='same' || await observe()!=='unseen')throw Error()
-    })
+    },rowType)
   }
   return {record,blockers,matches:found==='same',submit,observe}
 }

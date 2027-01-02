@@ -2,26 +2,30 @@ import { z } from 'zod'
 import type { CreationScope } from '../src/domain/finance-creation.js'
 
 const string=z.object({type:z.literal('string')})
-const numeric=z.object({type:z.enum(['integer','number'])})
+const rowIndex=z.object({type:z.enum(['integer','number','string'])})
 const grid={gridName:string}
 const contracts={
   form_open_menu_item:{name:string,type:string,companyId:string},
   form_open_lookup:{lookupName:string},
   form_filter_grid:{...grid,gridColumnName:string,gridColumnValue:string},
-  form_select_grid_row:{...grid,rowNumber:numeric,marking:string},
+  form_select_grid_row:{...grid,rowNumber:rowIndex,marking:string},
   form_save_form:{},
 }
 type FormTool=keyof typeof contracts
 type Call=(tool:FormTool,args:Record<string,string|number>)=>Promise<unknown>
 
 export function ledgerTools(tools:{name:string}[]){
-  return Object.entries(contracts).every(([name,shape])=>{
+  const valid=Object.entries(contracts).every(([name,shape])=>{
     const [tool,...duplicates]=tools.filter(t=>t.name===name)
     if(!tool || duplicates.length)return false
     const schema=z.object({inputSchema:z.object({type:z.literal('object'),properties:z.object(shape),
       required:z.array(z.string()).optional()})}).safeParse(tool)
     return schema.success && !schema.data.inputSchema.required?.some(k=>!Object.hasOwn(shape,k))
   })
+  if(!valid)return
+  const select=tools.find(tool=>tool.name==='form_select_grid_row')
+  const schema=z.object({inputSchema:z.object({properties:z.object({rowNumber:rowIndex})})}).parse(select)
+  return schema.inputSchema.properties.rowNumber.type
 }
 export function formResult(input:unknown):unknown {
   const reply=z.object({isError:z.literal(false).optional(),content:z.tuple([z.object({
@@ -61,7 +65,7 @@ export function ledgerRecord(scope:CreationScope){
     AccountingCurrency:scope.currency,ReportingCurrency:scope.currency}
 }
 
-export async function fillLedger(scope:CreationScope,call:Call,checkEmpty:()=>Promise<void>){
+export async function fillLedger(scope:CreationScope,call:Call,checkEmpty:()=>Promise<void>,rowType:NonNullable<ReturnType<typeof ledgerTools>>){
   await call('form_open_menu_item',{name:'Ledger',type:'Display',companyId:scope.entity})
   for(const [field,want] of Object.entries(ledgerRecord(scope))){
     const column=field.endsWith('Currency')?'Sel':'SysGen_Name'
@@ -72,7 +76,9 @@ export async function fillLedger(scope:CreationScope,call:Call,checkEmpty:()=>Pr
       index=matchingRow(filtered,column,want)
     }
     if(index===undefined)throw Error()
-    await call('form_select_grid_row',{gridName:'Grid',rowNumber:index,marking:'Marked'})
+    // The lookup still matches exactly one validated, safe integer index.
+    const rowNumber=rowType==='string'?String(index):index
+    await call('form_select_grid_row',{gridName:'Grid',rowNumber,marking:'Marked'})
   }
   await checkEmpty()
   const result=await call('form_save_form',{})
