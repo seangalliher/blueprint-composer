@@ -28,6 +28,7 @@ import { adoptionImpact } from '../src/domain/adoption-impact.js'
 import { applies, clashTarget, ownerFlag } from '../src/domain/clash-follow-up.js'
 import { missingOwner } from '../src/domain/control-changes.js'
 import { invoiceDesignCheck } from '../src/domain/invoice-design-check.js'
+import { coverChange, coverReport, coverage, roleKey } from '../src/domain/approval-cover.js'
 import { approvalRoles, changeReviewer } from '../src/domain/approval-roles.js'
 import { checkApprovals, sharedRevisionReview, type ImpactReport } from '../src/domain/approval-regression.js'
 import { simulateTolerance, type SwitchFailure, type SwitchReport } from '../src/domain/invoice-simulation.js'
@@ -365,6 +366,11 @@ export class BlueprintStore {
           company TEXT NOT NULL, process TEXT NOT NULL, record TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS comparisons_scope ON process_comparisons(company,process);
+        CREATE TABLE IF NOT EXISTS approval_cover (
+          sequence INTEGER PRIMARY KEY, company TEXT NOT NULL, process TEXT NOT NULL,
+          blueprint TEXT NOT NULL, role TEXT NOT NULL, record TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS cover_scope ON approval_cover(company,process,blueprint,role);
         CREATE TABLE IF NOT EXISTS clash_follow_up (
           company TEXT NOT NULL, target TEXT NOT NULL, record TEXT NOT NULL,
           PRIMARY KEY(company,target)
@@ -1756,6 +1762,35 @@ export class BlueprintStore {
     })
   }
 
+  private coverReports(company:string) {
+    return this.database.prepare(`SELECT sequence,record FROM approval_cover WHERE sequence IN (
+      SELECT MAX(sequence) FROM approval_cover WHERE company=? GROUP BY process,blueprint,role
+    ) ORDER BY sequence`).all(company).map(row=>({
+      ...coverReport.parse(JSON.parse(String(row.record))),sequence:Number(row.sequence),
+    }))
+  }
+
+  reportApprovalCover(value:unknown) {
+    const input=coverChange.parse(value)
+    return this.transaction(()=>{
+      const view=this.companyDesign(input.company)
+      const p=view.current.processes.find(p=>p.id===input.process)
+      const b=this.getBlueprint(input.blueprint)
+      const step=b?.nodes.find(n=>n.id===input.step && n.kind==='approval')
+      if(!p || !b || !step || missingOwner(step.lane) || view.current.company.version!==input.companyVersion ||
+        p.version!==input.processVersion || p.blueprint!==b.id || b.version!==input.revision)
+        throw new ApiError('VERSION_CONFLICT')
+      const role=roleKey(step.lane)
+      const last=coverage(view.coverReports,input.company,p.id,b.id).get(role)
+      if(input.previous!==(last?.sequence ?? 0) || last?.away===input.away)
+        throw new ApiError('VERSION_CONFLICT')
+      const report=coverReport.parse({...input,role:step.lane,recorded:new Date().toISOString()})
+      const row=this.database.prepare('INSERT INTO approval_cover(company,process,blueprint,role,record) VALUES (?,?,?,?,?)')
+        .run(input.company,p.id,b.id,role,JSON.stringify(report))
+      return {...report,sequence:Number(row.lastInsertRowid)}
+    })
+  }
+
   ownerFlags(view:CompanyView) {
     return this.database.prepare('SELECT record FROM clash_follow_up WHERE company=?')
       .all(view.current.company.id).map(row=>ownerFlag.parse(JSON.parse(String(row.record))))
@@ -1773,10 +1808,11 @@ export class BlueprintStore {
       let owner=p.owner
       if(input.policy){
         const rule=invoiceDesignCheck(view,input.company,p.id,b.version)
-        if(rule?.status!=='clash' || rule.saved.version!==input.policy || rule.step?.id!==input.step)
+        if(input.absence || rule?.status!=='clash' || rule.saved.version!==input.policy || rule.step?.id!==input.step)
           throw new ApiError('VERSION_CONFLICT')
         owner=rule.saved.draft.owner
-      }else if(!approvalRoles(b).conflicts.some(c=>c.approval.id===input.step)){
+      }else if(!approvalRoles(b,coverage(view.coverReports,input.company,p.id,b.id)).conflicts
+        .some(c=>c.approval.id===input.step && c.absence?.sequence===input.absence)){
         throw new ApiError('VERSION_CONFLICT')
       }
       if(missingOwner(owner))throw new ApiError('VERSION_CONFLICT')
@@ -1793,21 +1829,22 @@ export class BlueprintStore {
     const version=z.int().positive()
     const input=z.strictObject({
       company:z.uuid(),companyVersion:version,process:identifierSchema,processVersion:version,
-      blueprint:identifierSchema,revision:version,step:z.string().min(1).max(200),role:z.string().trim().min(1).max(200),
+      blueprint:identifierSchema,revision:version,step:z.string().min(1).max(200),role:z.string().trim().min(1).max(200),absence:version.optional(),
     }).parse(value)
     return this.transaction(()=>{
       const directory=this.directory()
       const adoption=directory.adoptions.find(a=>a.processId===input.process)
       const p=this.getProcess(input.process)
       const design=this.getBlueprint(input.blueprint)
+      const cover=coverage(this.coverReports(input.company),input.company,input.process,input.blueprint)
       if(!p || !design || !adoption || adoption.companyId!==input.company ||
         !directory.companies.some(c=>c.id===input.company && c.version===input.companyVersion) ||
         adoption.blueprintId!==design.id || p.blueprintId!==design.id ||
         p.version!==input.processVersion || design.version!==input.revision ||
         this.listProcesses().some(other=>other.id!==p.id && other.blueprintId===design.id) ||
-        !approvalRoles(design).conflicts.some(c=>c.approval.id===input.step))
+        !approvalRoles(design,cover).conflicts.some(c=>c.approval.id===input.step && c.absence?.sequence===input.absence))
         throw new ApiError('VERSION_CONFLICT')
-      const draft=changeReviewer(design,input.step,input.role)
+      const draft=changeReviewer(design,input.step,input.role,cover)
       if(!draft || !blueprintSchema.safeParse(draft).success || hasUnsafeNarrative(draft))
         throw new ApiError('INVALID_BLUEPRINT')
       return this.saveEditedBlueprint(draft)
@@ -1818,7 +1855,8 @@ export class BlueprintStore {
     const process=this.getProcess(processId)
     const design=process && this.getBlueprint(process.blueprintId)
     if(!design)throw new ApiError('VERSION_CONFLICT')
-    const roles=approvalRoles(design)
+    const company=this.directory().adoptions.find(a=>a.processId===processId)?.companyId
+    const roles=approvalRoles(design,company?coverage(this.coverReports(company),company,processId,design.id):undefined)
     if(roles.conflicts.length)throw new ApiError('STUDIO_APPROVAL_CONFLICT')
     if(roles.unknown)throw new ApiError('STUDIO_APPROVAL_UNKNOWN')
     this.checkCompanyPriceRule(processId)
@@ -3716,7 +3754,8 @@ export class BlueprintStore {
         .map(a=>this.getProcess(a.processId)?.name ?? a.processId)
       return processes.length ? [{id:t.id,name:t.name,finance:t.finance,processes}] : []
     })
-    return {current,...(linkedRequirements.length?{linkedRequirements}:{}),...(linkedFinance.length?{linkedFinance}:{}),...(studioChecks.length?{studioChecks}:{}),duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials,...(unavailable.length?{unavailable}:{})},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
+    const coverReports=this.coverReports(id)
+    return {current,...(coverReports.length?{coverReports}:{}),...(linkedRequirements.length?{linkedRequirements}:{}),...(linkedFinance.length?{linkedFinance}:{}),...(studioChecks.length?{studioChecks}:{}),duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials,...(unavailable.length?{unavailable}:{})},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
   creationProfile(scope:CreationScope){
     const view=this.companyDesign(scope.id)

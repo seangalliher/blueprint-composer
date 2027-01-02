@@ -826,6 +826,39 @@ it('blocks a shared preparer and reviewer and saves only the chosen company appr
     db.close()
     db=new BlueprintStore(path,[])
     expect(()=>db.checkStudioDesign(p.id)).not.toThrow()
+    const report={company:profile.id,companyVersion:1,process:p.id,processVersion:p.version,
+      blueprint:saved.id,revision:fixed.version,step:step.id,previous:0,away:true}
+    const before=db.companyDesign(profile.id).fingerprint
+    for(const change of [{company:other.id},{process:peer.id},{step:'invoice-explain'},
+      {companyVersion:2},{processVersion:2},{revision:1},{previous:5},{role:'Controller'}]){
+      expect(()=>db.reportApprovalCover({...report,...change})).toThrow()
+    }
+    const away=db.reportApprovalCover(report)
+    expect(away.role).toBe('Controller')
+    expect(()=>db.reportApprovalCover(report)).toThrow()
+    expect(db.companyDesign(profile.id).fingerprint).toBe(before)
+    expect(db.companyDesign(other.id).coverReports).toBeUndefined()
+    expect(()=>db.checkStudioDesign(peer.id)).not.toThrow()
+    db.close()
+    db=new BlueprintStore(path,[])
+    expect(db.companyDesign(profile.id).coverReports).toEqual([away])
+    expect(()=>db.checkStudioDesign(p.id)).toThrow()
+    const call={...target,revision:fixed.version,absence:away.sequence}
+    expect(()=>db.flagClash({...call,absence:undefined})).toThrow()
+    const raised=db.flagClash(call)
+    expect(db.ownerFlags(db.companyDesign(profile.id))).toEqual([raised])
+    const back=db.reportApprovalCover({...report,away:false,previous:away.sequence})
+    expect(db.ownerFlags(db.companyDesign(profile.id))).toEqual([])
+    expect(()=>db.checkStudioDesign(p.id)).not.toThrow()
+    const again=db.reportApprovalCover({...report,previous:back.sequence})
+    const fix={...input,revision:fixed.version,role:'Treasury lead',absence:again.sequence}
+    expect(()=>db.saveApprovalRole({...fix,absence:away.sequence})).toThrow()
+    expect(()=>db.saveApprovalRole({...fix,role:' controller '})).toThrow()
+    const substitute=db.saveApprovalRole(fix)
+    expect(substitute.nodes.find(n=>n.id===step.id)?.lane).toBe('Treasury lead')
+    expect(()=>db.checkStudioDesign(p.id)).not.toThrow()
+    db.saveEditedBlueprint({...substitute,nodes:fixed.nodes})
+    expect(()=>db.checkStudioDesign(p.id)).toThrow()
     expect(db.getBlueprintRevision(draft.id,2)?.snapshot).toEqual(saved)
     expect(db.getBlueprint(peer.blueprintId)?.version).toBe(1)
     expect(db.getBlueprint(source.blueprintId)?.version).toBe(1)

@@ -690,6 +690,7 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   })
   app.post('/api/company-blueprints/core-finance',(req,res)=>res.json(store.startFinanceCompany(req.body)))
   app.post('/api/company-design/flag-clash',(req,res)=>res.json(store.flagClash(req.body)))
+  app.post('/api/company-design/approval-cover',(req,res)=>res.json(store.reportApprovalCover(req.body)))
   app.post('/api/company-design/approval-role',(req,res)=>res.json(store.saveApprovalRole(req.body)))
   app.post('/api/company-design',(req,res)=>res.json(store.saveCompanyDesign(req.body)))
   app.get('/api/execution-choices/:id',(req,res)=>res.json(store.executionChoices(req.params.id,req.query.blueprint,req.query.cadence)))

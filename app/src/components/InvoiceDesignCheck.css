@@ -31,3 +31,6 @@
 .approval-role section { gap:8px }
 .clash-follow-up { display:grid; gap:6px; padding-top:12px; border-top:1px solid var(--pbc-border) }
 .pf .clash-follow-up button:not(.modal *) { white-space:normal; overflow-wrap:anywhere; min-width:0 }
+.cover-row { display:grid; gap:6px; margin:8px 0; overflow-wrap:anywhere }
+.cover-row > div { display:flex; gap:6px; flex-wrap:wrap }
+.pf .cover-row .pf-link:not(.modal *) { white-space:normal; text-align:left; justify-content:start; padding:0; min-width:0 }

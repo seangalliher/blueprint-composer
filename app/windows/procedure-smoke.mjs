@@ -1013,6 +1013,21 @@ try {
   expect(corrected.reviewStatus).toBe('draft')
   expect(corrected.nodes.find(n=>n.kind==='approval').lane).toBe('Controller')
   console.log('Independent approval role confirmed on the revised company workflow')
+
+  const cover=page.getByText('Approval cover',{exact:true})
+  await cover.press('Enter')
+  await expect(page.locator('.cover-row')).toContainText('Can’t check cover')
+  await button('Mark away').press('Enter')
+  await expect(page.locator('.approval-role h2')).toContainText('Controller is away')
+  await expect(sources).toHaveCount(2)
+  await button('Review a backup').press('Enter')
+  await field('Approval role').fill('controller')
+  await expect(button('Save new role')).toBeDisabled()
+  await field('Approval role').fill('Finance director')
+  await button('Save new role').press('Enter')
+  await expect(page.locator('.lane-card[data-clash=true]')).toHaveCount(0)
+  await expect(page.locator('.lane-board')).toContainText('Finance director')
+  console.log('Approval moved from an unavailable role to an independent replacement')
 } finally {
   await browser?.close()
   if (app.exitCode === null) {
