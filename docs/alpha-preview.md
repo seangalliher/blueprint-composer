@@ -2467,6 +2467,19 @@ Supply an existing accessible company ID for the query context.
 }
 ```
 
+**Windows development sandbox only.** The installer includes the Windows
+protection helper. When testing from source on Windows, build it first with
+`node windows/build-protection.mjs` from `app`. For an administrator-pinned test
+registration, open **Settings → Connections → Dynamics 365 Finance** and
+expand the sandbox mapping. Choose **Remember my next Finance sign-in**.
+Windows protects the MSAL cache for this user on this PC, outside the
+workspace. Composer tries to renew silently for the same account and
+registration on subsequent reads and changes. Microsoft can still require
+sign-in. Review the returned account and each operation as usual. If a
+different account is needed, choose **Sign out and forget** first. This clears
+local Finance credentials and pending grants. Studio sign-in is separate.
+Other sandboxes and normal installations retain one-use Finance sign-in.
+
 1. Save a New company design with a unique proposed code in Business Core.
 2. On Review, expand the direct Finance lookup. Check the mapping and
    choose Sign in to Finance. Use your trusted Microsoft device sign-in page

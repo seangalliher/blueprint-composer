@@ -23,6 +23,8 @@ if ((Get-FileHash $runtime).Hash -ne $expected) {throw 'Runtime checksum mismatc
 [IO.Compression.ZipFile]::ExtractToDirectory($runtime,$stage)
 Move-Item -LiteralPath "$stage/node-v24.24.0-win-x64" -Destination "$pkg/runtime"
 Copy-Item -LiteralPath src-tauri/target/release/composer-desktop.exe -Destination $pkg
+node "$PSScriptRoot/build-protection.mjs" "$pkg/app/build"
+if ($LASTEXITCODE) {throw 'Finance helper build failed'}
 Copy-Item -LiteralPath dist,dist-server -Destination "$pkg/app" -Recurse
 Copy-Item -LiteralPath package.json,package-lock.json -Destination "$pkg/app"
 Copy-Item -LiteralPath ../tools/studio-bridge/package.json,../tools/studio-bridge/package-lock.json -Destination "$pkg/tools/studio-bridge"

@@ -3,7 +3,8 @@ import { readFileSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import type { DeviceCodeRequest } from '@azure/msal-node'
+import type { financeVault } from './finance-vault.js'
+import type { DeviceCodeRequest, PublicClientApplication } from '@azure/msal-node'
 import { invoiceKeys, directReceipt, type DirectReceipt, registration, type Registration, type ErpResult } from '../src/domain/erp-mcp.js'
 import { ledgerScope, type LedgerScope } from '../src/domain/ledger-check.js'
 import { creationScope, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
@@ -60,10 +61,13 @@ export function readRegistration(directory:string) {
   return registration.parse(JSON.parse(readFileSync(path,'utf8')))
 }
 
-export async function signIn(target:Registration, show:(code:string)=>void, signal:AbortSignal) {
-  const {PublicClientApplication} = await import('@azure/msal-node')
+type LoginResult={username:string;tenant:string;token:string;expiresAt?:number;current?:()=>boolean}
+type Cache=NonNullable<ReturnType<ReturnType<typeof financeVault>['open']>>
+export async function signIn(target:Registration, show:(code:string)=>void, signal:AbortSignal,
+  saved?:Cache, client?:Pick<PublicClientApplication,'acquireTokenSilent'|'acquireTokenByDeviceCode'|'getTokenCache'>):Promise<LoginResult> {
+  const {PublicClientApplication,InteractionRequiredAuthError} = await import('@azure/msal-node')
   signal.throwIfAborted()
-  const app = new PublicClientApplication({
+  const app = client??new PublicClientApplication({
     auth:{clientId:target.clientId, authority:'https://login.microsoftonline.com/'+target.tenantId},
     system:{loggerOptions:{loggerCallback:()=>undefined,piiLoggingEnabled:false}},
   })
@@ -72,9 +76,40 @@ export async function signIn(target:Registration, show:(code:string)=>void, sign
     deviceCodeCallback:({userCode})=>show(userCode),
   }
   signal.addEventListener('abort',()=>{request.cancel=true},{once:true})
-  const result = await app.acquireTokenByDeviceCode(request)
-  if (!result?.account || result.account.tenantId.toLowerCase()!==target.tenantId.toLowerCase()) throw Error()
-  return {username:result.account.username,tenant:result.tenantId,token:result.accessToken,expiresAt:result.expiresOn?.getTime()}
+  const tenant=target.tenantId.toLowerCase()
+  function guard(){
+    signal.throwIfAborted()
+    if(saved && !saved.valid())throw Error()
+  }
+  try {
+    guard()
+    const cache=saved && app.getTokenCache()
+    let result, expected:string|undefined
+    if(saved?.cache && cache){
+      cache.deserialize(saved.cache)
+      const accounts=await cache.getAllAccounts()
+      const [account]=accounts
+      if(accounts.length!==1 || !account.homeAccountId || account.tenantId.toLowerCase()!==tenant)throw Error()
+      expected=account.homeAccountId
+      guard()
+      try{result=await app.acquireTokenSilent({scopes:request.scopes, account})}
+      catch(error){if(!(error instanceof InteractionRequiredAuthError))throw error}
+    }
+    guard()
+    result??=await app.acquireTokenByDeviceCode(request)
+    guard()
+    if(!result?.account || result.account.tenantId.toLowerCase()!==tenant || result.tenantId.toLowerCase()!==tenant ||
+      !result.account.username.trim() || !result.accessToken || (expected && expected!==result.account.homeAccountId))throw Error()
+    const expiresAt=result.expiresOn?.getTime()
+    if(saved && cache){
+      const accounts=await cache.getAllAccounts()
+      guard()
+      if(!expiresAt || expiresAt<=Date.now() || accounts.length!==1 || !accounts[0].homeAccountId ||
+        accounts[0].homeAccountId!==result.account.homeAccountId || accounts[0].tenantId.toLowerCase()!==tenant)throw Error()
+      saved.save(cache.serialize())
+    }
+    return {username:result.account.username,tenant:result.tenantId,token:result.accessToken,expiresAt,current:saved?.valid}
+  }catch{throw Error('Finance sign-in unavailable.')}
 }
 
 type Job = {
@@ -96,7 +131,7 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
   }
   shutdown?.addEventListener('abort',()=>{if (current) end(current)},{once:true})
   function valid(job:Job) {
-    return current===job && Date.now()<job.expires && isDeepStrictEqual(select(job.scope.id,job.scope.afterSetup),job.scope)
+    return current===job && (!job.auth?.current || job.auth.current()) && (!job.auth?.expiresAt || job.auth.expiresAt>Date.now()) && Date.now()<job.expires && isDeepStrictEqual(select(job.scope.id,job.scope.afterSetup),job.scope)
       && isDeepStrictEqual(load(),job.target)
   }
   return async (input:unknown):Promise<ErpResult>=>{
@@ -116,6 +151,7 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
         const key = createHash('sha256').update(JSON.stringify([target,cmd.scope])).digest('hex')
         if (cmd.action==='prepare') return {state:'review',target,key}
         if (key!==cmd.key) return stopped(stale)
+        if (current?.auth?.current && !current.auth.current() && !current.busy)end(current)
         if (current && current.expires>Date.now()) return stopped('Another Finance check is open. Cancel it or wait up to five minutes.')
         if (current) end(current)
         const job:Job={id:randomUUID(),scope:cmd.scope,target,controller:new AbortController(),expires:Date.now()+300000}

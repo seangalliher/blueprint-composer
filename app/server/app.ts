@@ -20,7 +20,8 @@ import { financeMapping } from './finance-mapping.js'
 import { registration } from '../src/domain/erp-mcp.js'
 import { financeRequest } from '../src/domain/core-finance-starter.js'
 import { isDeepStrictEqual } from 'node:util'
-import { creationEnabled, erpSession, readRegistration } from './erp-mcp.js'
+import { desktopVault } from './finance-vault.js'
+import { creationEnabled, erpSession, readRegistration, signIn } from './erp-mcp.js'
 import { ledgerSelection } from '../src/domain/ledger-check.js'
 import { runSetupCheck, type SetupCheckReport } from './setup-check.js'
 import { BlueprintStore, ProcessCatalogError } from './store.js'
@@ -514,9 +515,16 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   const financeShutdown = new AbortController()
   const selectFinance: Parameters<typeof erpSession>[0] = (id,after)=>ledgerSelection(store.companyDesign(id),after)
   const loadMapping = ()=>readRegistration(configuration.dataDirectory)
+  const vault=packaged && !oidcAuthenticator && !options.TEST_ONLY ? desktopVault() : undefined
+  const financeLogin:typeof signIn=async(target,show,signal)=>{
+    const saved=vault?.open(target)
+    if(!saved)return signIn(target,show,signal)
+    const valid=()=>saved.valid() && isDeepStrictEqual(loadMapping(),target)
+    return signIn(target,show,signal,{...saved,valid})
+  }
   const financeCheck = options.TEST_ONLY?.prerequisiteSession
     ? options.TEST_ONLY.prerequisiteSession(selectFinance,loadMapping,financeShutdown.signal)
-    : erpSession(selectFinance,loadMapping,undefined,undefined,financeShutdown.signal,{
+    : erpSession(selectFinance,loadMapping,financeLogin,undefined,financeShutdown.signal,{
     save:receipt=>store.recordDirectFinance(receipt),
     latest:(scope,target)=>store.latestDirectFinance(scope,target),
     eligibleInvoice:(scope,target)=>{
@@ -561,6 +569,21 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   app.post('/api/finance/mapping',mappingOrigin,(req,res)=>{
     if(!packaged || oidcAuthenticator)return res.json({state:'desktop'})
     res.json(financeMapping(configuration.dataDirectory,req.body))
+  })
+  app.post('/api/finance/sign-in',mappingOrigin,(req,res)=>{
+    if(!vault)return res.json({state:'unavailable'})
+    try{
+      const {action}=z.strictObject({action:z.enum(['status','enable','forget'])}).parse(req.body)
+      if(action==='forget'){
+        vault.forget()
+        return res.json({state:'off'})
+      }
+      const target=loadMapping()
+      if(!vault.matches(target))return res.json({state:'unavailable'})
+      if(action==='enable')vault.enable(target)
+      const status=vault.status()
+      return res.json({state:!status?'off':status.saved?'remembered':'enabled'})
+    }catch{return res.json({state:'blocked'})}
   })
   app.post('/api/erp-mcp',async (req,res)=>{
     res.setHeader('Cache-Control','no-store')
