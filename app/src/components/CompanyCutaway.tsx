@@ -83,7 +83,7 @@ function Transfer({leg,d}:{leg:Leg;d:string}){
   return <circle className="route-transfer" ref={dot} r="8" data-paused-fraction={leg.since===undefined?leg.elapsed/leg.duration:undefined}/>
 }
 
-export function CompanyCutaway({compact,showPlanned,company,angles,overlay,counts,routes,leg,shared,area,areas,local,visible,designs,selected,select,inspect}:{
+export function CompanyCutaway({compact,showPlanned,company,angles,overlay,counts,routes,leg,shared,area,highlight,areas,local,visible,designs,selected,select,inspect}:{
   compact?:boolean
   showPlanned?:boolean
   company:string
@@ -94,6 +94,7 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
   routes:{from:string;to:string;label:string}[]
   shared:boolean
   area:string
+  highlight?:string
   areas:string[]
   local:Room[]
   visible:Room[]
@@ -219,7 +220,7 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
         </button>
       })}
       <div className="scene-floors">
-        {levels.filter(f=>showPlanned || f.rooms.length).map(floor=><button key={floor.level} onClick={()=>inspect(floor.name)} data-selected={floor.rooms.some(room=>room.id===selected && room.matched)}>
+        {levels.filter(f=>showPlanned || f.rooms.length).map(floor=><button key={floor.level} onClick={()=>inspect(floor.name)} data-selected={floor.name===highlight || floor.rooms.some(room=>room.id===selected && room.matched)}>
           Floor {floor.level} · {floor.name}{!floor.rooms.length && " · Planned"}
         </button>)}
       </div>

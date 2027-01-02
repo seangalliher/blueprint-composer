@@ -1,37 +1,9 @@
 import { Network, ArrowRight } from 'lucide-react'
-import { matchingObjects, type CompanyObject } from '../domain/object-tree'
+import { type CompanyObject } from '../domain/object-tree'
 import type { ManagedProcess } from '../domain/process-catalog'
 
 import { roomLayer, types, type Lens } from '../ui/room-layer'
-export type DirectoryChoice={company:string;byType:boolean;object:string;lens:Lens}
-
-export function ObjectDirectory({processes,objects,selected,active,term,choose,select}:{
-  processes:ManagedProcess[]
-  objects:CompanyObject[]
-  selected:string
-  active:string
-  term:string
-  choose:(id:string)=>void
-  select:(id:string)=>void
-}) {
-  return <div className="desk-types">
-    {types.map(([name,key,Icon])=>{
-      const items=key==='All'?[]:matchingObjects(objects,key)
-      const count=key==='All'?processes.length:items.length
-      return <details key={key} open={!!term && count>0 || (key==='All'?!!selected && !active:items.some(item=>item.id===active))}>
-        <summary><Icon/> {name} <small>{count}</small></summary>
-        {!count && <p>{term?'No matches.':'None mapped.'}</p>}
-        {key==='All'?processes.map(p=>
-          <button key={p.id} aria-pressed={p.id===selected && !active} onClick={()=>select(p.id)}>
-            <span>{p.name}<small>{p.businessArea}</small></span>
-          </button>):items.map(item=>
-          <button key={item.id} aria-pressed={item.id===active} onClick={()=>choose(item.id)}>
-            <span>{item.title}<small>{item.kind} · {item.uses.length===1?item.uses[0].entry.p.name:item.uses.length+' uses'}</small></span>
-          </button>)}
-      </details>
-    })}
-  </div>
-}
+export type DirectoryChoice={company:string;byType:boolean;item:string;lens:Lens}
 
 export function RoomContents({items,choose,lens}:{items:CompanyObject[];choose:(id:string)=>void;lens:Lens}) {
   const {name,Icon}=roomLayer(lens)

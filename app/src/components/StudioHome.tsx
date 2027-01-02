@@ -1,4 +1,5 @@
-import { PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Workflow, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { Settings, ChartNoAxesCombined, PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Workflow, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { EnterpriseCanvas } from './EnterpriseCanvas'
 import { EnterpriseBranch } from './EnterpriseBranch'
 import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
@@ -25,7 +26,11 @@ import { ProcessStages, ProcessLifecycle, type Stage } from './ProcessLifecycle'
 import { useCompanyGoals } from './useCompanyGoals'
 import { traceGoals } from '../domain/goal-trace'
 import { companyIndex } from '../ui/company-index'
-import { ObjectDirectory, ObjectInspector, RoomContents, XRay, type DirectoryChoice } from './CompanyDirectory'
+import { ModelBranch } from './ModelBranch'
+import {findItem,type ModelItem} from '../ui/model-item'
+import { types } from '../ui/room-layer'
+import { matchingObjects } from '../domain/object-tree'
+import { ObjectInspector, RoomContents, XRay, type DirectoryChoice } from './CompanyDirectory'
 import { roomLayer } from '../ui/room-layer'
 import { roomObjects } from '../domain/object-tree'
 import type { Strategy } from '../domain/strategy'
@@ -83,7 +88,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   layer:CompanyLayer
   stage:Stage
   structure:ReactNode
-  workspace:ReactNode
+  workspace:(goals:ReturnType<typeof useCompanyGoals>)=>ReactNode
   showLayer:(next:CompanyLayer)=>void
   phase:(next:Stage)=>void
   simulate:(p:ManagedProcess,b:Blueprint)=>ReactNode
@@ -99,18 +104,34 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   navigate:(company:string,library?:boolean,process?:string)=>void
   tools:(intent:'create'|'core'|'attach',focus?:ManagedProcess)=>ReactNode
   guide:ReactNode
-  go:(page:'Company model'|'Business Process Catalog'|'Blueprint library'|'Portfolio'|'Insights')=>void
+  go:(page:'Company model'|'Business Process Catalog'|'Blueprint library'|'Portfolio'|'Insights'|'Settings')=>void
   open:(p:ManagedProcess,tab:'Overview'|'Blueprint'|'Workflows'|'Agents'|'Outcomes',step?:string,point?:TraceReturn)=>void
   visit:()=>void
   sample:boolean
   blocked:boolean
 }) {
   const [term,search]=useState('')
+  const [reveal,revealItem]=useState(0)
   const inspectorRef=useRef<HTMLElement>(null)
   const [collapsed,collapse]=useState(false)
+  const [shelf,browseShelf]=useState(false)
+  const [filter,filterShelf]=useState('')
+  const searchBox=useRef<HTMLInputElement>(null)
+  const shelfBox=useRef<HTMLInputElement>(null)
+  useEffect(()=>{
+    if(!company || library || sample)return
+    function find(event:KeyboardEvent){
+      if(!(event.ctrlKey || event.metaKey) || event.key.toLowerCase()!=='k' || event.altKey ||
+        document.querySelector('dialog[open],[aria-modal=true]'))return
+      event.preventDefault()
+      collapse(false)
+      requestAnimationFrame(()=>{const box=shelf?shelfBox.current:searchBox.current;box?.focus();box?.select()})
+    }
+    window.addEventListener('keydown',find)
+    return ()=>window.removeEventListener('keydown',find)
+  },[company,library,sample,shelf])
   const [showMap,mapView]=useState(false)
   const [workflow,showWorkflow]=useState<boolean>()
-  const [areaFocus,focusArea]=useState('')
   const {companies,adoptions}=directory
   const org=companies.find(c=>c.id===company)
   const [setup,setSetup]=useState<FinanceFocus>()
@@ -129,18 +150,21 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   const plan=saved?.id===company && !library ? saved : undefined
   const foundation=plan?.revision?.draft
   const planned=foundation?.financeAreas ?? []
-  const goals=useCompanyGoals(!library && layer==='Processes' && selection?org?.id:undefined)
+  const goals=useCompanyGoals(target)
   const adopted=(p:ManagedProcess)=>adoptions.find(a=>a.processId===p.id)
   const shared=records.filter(p=>!adopted(p))
   const local=org ? records.filter(p=>adopted(p)?.companyId===org.id) : []
   const handoffs=useProcessHandoffs(sample || library?undefined:org,local,blueprints)
-  const rehearsal=useHandoffTrace(handoffs.links,!library && layer==='Processes' && !term && !areaFocus &&
+  const rehearsal=useHandoffTrace(handoffs.links,!library && layer==='Processes' && !term &&
     (choice?.company!==company || choice.lens==='All') && !blocked?selection:'',local,id=>navigate(company,false,id),
     company,handoffs.active?.revision,traceReturn)
   const open:typeof visitDesign=(p,tab,step)=>visitDesign(p,tab,step,rehearsal.bookmark())
   const assets=useExistingAssets(sample || !org || library)
-  const mode:DirectoryChoice=choice?.company===company && !library ? choice : {company,object:'',byType:false,lens:'All'}
-  const update=(patch:Partial<DirectoryChoice>)=>setChoice({...mode,...patch})
+  const mode:DirectoryChoice=choice?.company===company && !library ? choice : {company,item:'company',byType:false,lens:'All'}
+  const update=(patch:Partial<DirectoryChoice>)=>{
+    if(patch.item)revealItem(n=>n+1)
+    setChoice({...mode,...patch})
+  }
   const matches=(s:string)=>s.toLowerCase().includes(term.trim().toLowerCase())
   const companyName=org && companyLabel(org)
   const stepTitle=library?'Add a blueprint':companyName
@@ -231,7 +255,9 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   </div>
   if (company && !org) return <div>{crumb}<p role="status">Choose an available company to continue.</p></div>
   const pool=library?shared:local
-  const current=pool.find(p=>p.id===selection)
+  // The process route supplies the selection for direct links and stage changes.
+  const activeKey=selection?'process:'+selection:mode.item
+  const current=pool.find(p=>'process:'+p.id===activeKey)
   const design=current && blueprints.find(b=>b.id===current.blueprintId)
   const trace=org && current && traceGoals(org,goals.model,[{p:current,b:design,companyId:org.id}]).get(current.id)
   const requirements=current && design ? templateLayers([{ name:current.name, blueprint:design, collection:origins?.[design.id]?.collection }]) : undefined
@@ -246,7 +272,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   }
   const index=companyIndex(library?undefined:org,local,blueprints,plans,origins,assets.items)
   const allObjects=[...index.objects.values()]
-  const object=index.objects.get(mode.object)
+  const object=mode.byType && activeKey.startsWith('object:')?index.objects.get(activeKey.slice(7)):undefined
   const matchesProcess=(p:ManagedProcess)=>matches(p.name+' '+p.businessArea+' '+p.ownerRole)
   const objects=allObjects.filter(o=>matches(o.title+' '+o.kind) || o.uses.some(u=>matchesProcess(u.entry.p)))
   const searchHits=new Set(objects.flatMap(o=>o.uses.map(u=>u.entry.p.id)))
@@ -254,31 +280,14 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   const related=roomObjects(allObjects,mode.lens,object)
   const overlay=roomLayer(mode.lens,object)
   const counts=new Map(Array.from(related,([id,items])=>[id,items.length]))
-  const chooseObject=(id:string)=>{reviewPlan(false);focusArea('');update({object:id,lens:'All'});navigate(company)}
-  const select=(id:string)=>{reviewPlan(false);if(!library)update({object:'',lens:related.has(id)?overlay.key:'All'});if(!library && areaFocus && local.find(p=>p.id===id)?.businessArea!==areaFocus)focusArea('');navigate(company,library,id)}
-  const searchField=<input type="search" aria-label="Find a process in this model" placeholder={mode.byType?'Find an object or process':'Search processes, areas or owners'} value={term} onChange={e=>{search(e.target.value);collapse(false);focusArea('');if(!library)update({object:''})}}/>
-  const overview=(area='')=>{reviewPlan(false);focusArea(area);search('');update({object:'',lens:'All'});navigate(company)}
+  const chooseObject=(id:string)=>{reviewPlan(false);update({byType:true,item:'object:'+id,lens:'All'});navigate(company)}
+  const select=(id:string)=>{reviewPlan(false);if(!library)update({item:'company',lens:related.has(id)?overlay.key:'All'});navigate(company,library,id)}
+  const searchField=<input ref={searchBox} type="search" aria-label="Find a process in this model" placeholder={library?'Find a shared process':'Find in this company'} value={term} onChange={e=>{search(e.target.value);collapse(false);if(!library){update({item:'company'});if(e.target.value && selection)navigate(company)}}}/>
+  const overview=(area='')=>{reviewPlan(false);search('');update({item:area?'area:'+area:'company',byType:area?false:mode.byType,lens:'All'});navigate(company)}
   const tree=areas.map(area=>{
-    const enabled=planned.some(path=>path===area) && !term
     const group=visible.filter(p=>p.businessArea===area)
-    return (enabled || group.length>0) && <details key={area} open={!!term || groups.length<5 || area===current?.businessArea || area===areaFocus}>
-      <summary onClick={library?undefined:event=>{
-        if(group.length && !event.currentTarget.parentElement?.hasAttribute('open'))overview(area)
-      }}><Layers/> {area} · {group.length || 'Planned'}</summary>
-      {enabled && area==='Source to pay' && !library && !sample && org &&
-        !local.some(p=>origins?.[p.blueprintId]?.collection?.id==='vendor-invoice-exceptions') &&
-        <InvoiceLibraryEntry disabled={blocked} review={id=>{refresh();navigate(company,true,id)}}/>}
-      {enabled && <details><summary>Apps</summary>
-        <details><summary>Dynamics 365 Finance</summary>
-          {area==='Source to pay' ? <>
-            <button onClick={()=>setSetup({key:'procurement'})}>Purchase order policy</button>
-            <button onClick={()=>setSetup({key:'payables'})}>Payables controls</button>
-            <button onClick={()=>setSetup({key:'matching'})}>Invoice matching</button>
-            <button onClick={()=>setSetup({key:'tolerance'})}>Invoice tolerance</button>
-          </> : area==='Record to report' ? <button onClick={()=>setSetup('ledger')}><span>GL · Chart of accounts<small>{foundation?.ledger} · Draft setting</small></span></button>
-            : <span>Customer posting profiles need separate setup.</span>}
-        </details>
-      </details>}
+    return group.length>0 && <details key={area} open={!!term || groups.length<5 || area===current?.businessArea}>
+      <summary><Layers/> {area} · {group.length}</summary>
       {group.map(p=>{
         const collection=origins?.[p.blueprintId]?.collection
         return <button key={p.id} aria-pressed={current?.id===p.id} onClick={()=>select(p.id)}>
@@ -291,6 +300,8 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
         {current && design ? <>
           <strong>{current.businessArea} · Blueprint v{design.version}</strong>
           <h2>{current.name}</h2>
+          {!library && <button onClick={()=>go('Company model')}>Full model</button>}
+          {!library && planned.length>0 && <button onClick={()=>{overview();reviewPlan(true)}}>Finance configuration</button>}
           {stage==='Build' && !library && plan?.view && foundation?.core?.mode==='New company' &&
             bundle?.collection.id==='vendor-invoice-exceptions' && <CompanyInvoiceCheck
               key={JSON.stringify([current.id,design.version,plan.view.fingerprint,plan.revision?.version,plan.view.buildProgress])}
@@ -306,7 +317,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
             : <p>{current.outcome.description}</p>}
           {!library && org && <ProcessHandoffs editing={rehearsal.editing} key={JSON.stringify([company,current.id,current.version,design.version,org.version])}
             org={org} model={handoffs} source={current} local={local} blocked={blocked || rehearsal.active}
-            select={id=>{search('');focusArea('');update({object:'',lens:'All'});navigate(company,false,id)}}/>}
+            select={id=>{search('');update({item:'company',lens:'All'});navigate(company,false,id)}}/>}
           {goals.failed && <p role="status">Company targets unavailable. <button onClick={goals.retry}>Retry</button></p>}
           {trace?.outdated && <p role="status">Check company goals for this revision.</p>}
           {trace && trace.paths.length>0 && <details className="studio-targets" key={'targets-'+current.id}>
@@ -381,18 +392,111 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
       {inspector}
     </div>
   </div>
+  const model=goals.model
+  const linkedGoals=model && model.companyVersion===org?.version?model:undefined
+  const members=scopeMembers(homeScope,companies,homeGroups)
+  const processItem=(p:ManagedProcess):ModelItem=>({key:'process:'+p.id,title:p.name,rooms:[p.id]})
+  const objectives:ModelItem[]=(model?.objectives??[]).map(o=>({
+    key:'goal:'+o.id,title:o.name,details:<>{o.results.map(r=><button key={r.id} onClick={()=>goalAt(r.id)}>{r.metric}</button>)}</>
+  }))
+  const capabilities:ModelItem[]=(linkedGoals?.capabilities??[]).map(c=>{
+    const linked=c.processes.flatMap(link=>local.filter(p=>p.id===link.processId && p.version===link.processVersion &&
+      p.blueprintId===link.blueprintId && blueprints.some(b=>b.id===link.blueprintId && b.version===link.blueprintVersion)))
+    return {key:'capability:'+c.id,title:c.name,rooms:linked.map(p=>p.id),details:<>
+      {linked.length<c.processes.length && <p>Review changed process link</p>}
+      {!c.processes.length && <p>No linked processes</p>}
+      <button onClick={()=>showLayer('Strategy')}>Review capability links</button></>}
+  })
+  function choose(node:ModelItem){
+    if(node.key==='company')return overview()
+    if(node.key.startsWith('process:'))return select(node.key.slice(8))
+    if(node.key.startsWith('object:'))return chooseObject(node.key.slice(7))
+    search('')
+    reviewPlan(false)
+    showWorkflow(false)
+    update({item:node.key,lens:'All'})
+    navigate(company)
+  }
+  const peers:ModelItem[]=members.filter(c=>c.id!==company).map(c=>({
+    key:'peer:'+c.id,title:companyLabel(c),icon:Building2,details:<>
+      <p>{c.entity || 'Local model'}</p>
+      <button onClick={()=>{setChoice(undefined);navigate(c.id)}}>Open company</button></>
+  }))
+  const general:ModelItem[]=[
+    {key:'enterprise',title:'Enterprise structure',icon:Network,note:String(members.length),children:[{key:'company',title:companyName!,icon:Building2},...peers],details:<>
+      <p>{members.length} {members.length===1?'company':'companies'} in scope. Select a company to inspect it.</p>{structure}<EnterpriseBranch scope={homeScope} groups={homeGroups} companies={companies} current={company} open={id=>{if(id)choose(peers.find(p=>p.key==='peer:'+id)!);else navigate('')}}/></>},
+    {key:'strategy',title:'Strategy',icon:Compass,details:<><p>{model?.strategy || 'No direction recorded yet.'}</p>
+      <button onClick={()=>showLayer('Strategy')}>Strategy and OKRs</button></>},
+    {key:'goals',title:'Objectives and OKRs',icon:Target,children:objectives,details:<button onClick={()=>showLayer('Strategy')}>Review company goals</button>},
+    {key:'capabilities',title:'Business capabilities',icon:Boxes,children:capabilities,details:<button onClick={()=>showLayer('Strategy')}>Review capability links</button>}
+  ]
+  const areaItems:ModelItem[]=areas.flatMap(area=>{
+    const processes=visible.filter(p=>p.businessArea===area)
+    const enabled=planned.some(path=>path===area) && !term
+    if(!enabled && !processes.length)return []
+    const children=processes.map(processItem)
+    if(enabled){
+      if(area==='Source to pay' && !local.some(p=>origins?.[p.blueprintId]?.collection?.id==='vendor-invoice-exceptions')){
+        children.push({key:'invoice',title:'Vendor invoice exceptions',area,details:<InvoiceLibraryEntry disabled={blocked} review={id=>{refresh();navigate(company,true,id)}}/>})
+      }
+      const settings:ModelItem[]=area==='Source to pay'?([
+        ['procurement','Purchase order policy'],['payables','Payables controls'],['matching','Invoice matching'],['tolerance','Invoice tolerance']
+      ] as const).map(([key,title])=>({key:'setting:'+key,title,area,details:<button onClick={()=>setSetup({key})}>Review setting</button>})):
+        area==='Record to report'?[{key:'setting:ledger',title:'GL · Chart of accounts',area,details:<><p>{foundation?.ledger} · Draft setting</p><button onClick={()=>setSetup('ledger')}>Review setting</button></>}]:[]
+      children.push({key:'apps:'+area,title:'Apps',area,children:[
+        {key:'finance:'+area,title:'Dynamics 365 Finance',area,children:settings,details:!settings.length?<p>Customer posting profiles need separate setup.</p>:null}
+      ]})
+    }
+    return [{key:'area:'+area,title:area,area,icon:Layers,note:processes.length?String(processes.length):'Planned',children}]
+  })
+  const directories:ModelItem[]=types.map(([title,key,icon])=>{
+    const children=key==='All'?visible.map(processItem):matchingObjects(objects,key).map(item=>({key:'object:'+item.id,title:item.title}))
+    return {key:'type:'+key,title,icon,children,note:String(children.length),
+      rooms:key==='All'?undefined:[...roomObjects(objects,key).keys()],
+      details:key==='People'?<button onClick={()=>showLayer('People and tools')}>People and tools</button>:
+        key==='All'?<button onClick={()=>go('Company model')}>Full model</button>:null}
+  })
+  const systems:ModelItem[]=[
+    {key:'core',title:'Core business systems',icon:Building2,children:foundation?[{key:'finance',title:'Dynamics 365 Finance',details:<>
+      <p>{foundation.ledger} · {foundation.currency} · {foundation.calendar}</p>
+      <button onClick={()=>setSetup('areas')}>Review company design</button>
+      <button onClick={()=>{overview();reviewPlan(true)}}>Finance configuration</button></>}]:[],details:<>
+      {plan?.failed?<p>Company settings unavailable</p>:plan && <button onClick={()=>setSetup('areas')}>{foundation?'Review company design':'Plan Core Finance'}</button>}
+      {tools('core')}</>},
+    {key:'performance',title:'Performance and outcomes',icon:ChartNoAxesCombined,children:local.map(p=>({
+      key:'outcome:'+p.id,title:p.name,rooms:[p.id],details:<><p>{p.outcome.metric}</p><button onClick={()=>open(p,'Outcomes')}>View outcomes</button></>
+    }))}
+  ]
+  const branches:ModelItem[]=mode.byType?directories:[{key:'processes',title:'Business processes',icon:Network,note:String(local.length),children:areaItems}]
+  const nodes=[...general,...branches,...systems]
+  const picked=findItem(nodes,activeKey)??general[0].children![0]
+  const rows=(items:ModelItem[])=>items.map(node=><ModelBranch key={node.key} node={node} active={picked.key} reveal={reveal} choose={choose} searching={!!term}/>)
+  const extra=!current && !object && picked.key!=='company' && !picked.key.startsWith('area:')
+  const areaFocus=picked.area??''
   const floor=groups.includes(areaFocus)?areaFocus:''
+
   const scope=floor?local.filter(p=>p.businessArea===floor):local
-  const scopedMatches=visible.filter(p=>(!floor || p.businessArea===floor) && (!object && mode.lens==='All' || related.has(p.id)))
+  const scopedMatches=visible.filter(p=>(!picked.rooms?.length || picked.rooms.includes(p.id) || !!current) && (!floor || p.businessArea===floor) && (!object && mode.lens==='All' || related.has(p.id)))
+  // One related room can be highlighted without changing the item in the inspector.
+  const focusedRoom=current?.id ?? ((object || picked.rooms?.length===1) && scopedMatches.length===1?scopedMatches[0].id:undefined)
   const canInspect=current && design && !!design.nodes.length && !object && !rehearsal.active &&
     scopedMatches.some(p=>p.id===current.id)
   const inspecting=!!canInspect && !!workflow
   const areaList=floor?[floor]:areas
-  const showPlanned=!floor && !object && !term && mode.lens==='All'
+  const showPlanned=(!!current || !picked.rooms?.length) && !floor && !object && !term && mode.lens==='All'
   const inspectArea=(area:string)=>{
     if(!groups.includes(area))return inspectSettings(area)
-    focusArea(area)
-    navigate(company)
+    overview(area)
+  }
+  const candidates=shared.filter(p=>(p.name+' '+p.ownerRole+' '+p.businessArea).toLowerCase().includes(filter.trim().toLowerCase()))
+  function goalAt(id:string){
+    showLayer('Strategy')
+    requestAnimationFrame(()=>{
+      const row=document.getElementById('company-result-'+id)
+      const group=row?.closest('details')
+      if(group)group.open=true
+      row?.focus()
+    })
   }
   const layerButtons=layers.map((item,i)=>{
     const Icon=[Box,Target,Users][i]
@@ -416,8 +520,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
         phase(next)
         inspectorRef.current?.scrollTo({top:0})
       }}/>}
-      {searchField}
-      <div><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
+      <div className="desk-actions"><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
       <button className="desk-add" onClick={()=>navigate(company,true)}><Plus/>Add from library</button></div>
     </div>
     <div className="studio-split desk-body" data-layer={layer}>
@@ -426,35 +529,56 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
         {layerButtons}
       </nav>}
       <section id="company-explorer" hidden={collapsed} className="desk-tree" aria-label="Model explorer">
-        <EnterpriseBranch scope={homeScope} groups={homeGroups} companies={companies} current={company} open={id=>{setChoice(undefined);navigate(id)}}/>
-        <button className="desk-root" aria-pressed={!current && !floor && !object && layer==='Processes'} onClick={()=>overview()}><Building2/>{companyName}</button>
-        <div className="desk-layers" role="group" aria-label="Company model views">
-          {layerButtons}
+        <div className="desk-grouping explorer-tabs" role="group" aria-label="Explorer">
+          <button aria-pressed={!shelf} onClick={()=>browseShelf(false)}>Model</button>
+          <button aria-pressed={shelf} onClick={()=>browseShelf(true)}>Library</button>
         </div>
-        <h2>Explore by</h2>
+        <div className="explorer-search"><Search/>{shelf?
+          <input type="search" ref={shelfBox} aria-label="Search blueprints" placeholder="Search blueprints" value={filter} onChange={e=>filterShelf(e.target.value)}/>:searchField}
+          <kbd>Ctrl K</kbd>
+        </div>
+        <div className="explorer-scroll">
+        {shelf && <section aria-label="Blueprints for this company">
+          <h2>Add to {companyName}</h2>
+          <button onClick={()=>navigate(company,true)}><Boxes/>Review shared designs</button>
+          <button onClick={()=>go('Business Process Catalog')}><BookOpen/>Browse catalog</button>
+          {guide}
+          <h2>Shared processes · {candidates.length}</h2>
+          {candidates.map(p=><button key={p.id} onClick={()=>navigate(company,true,p.id)}>
+            <span>{p.name}<small>{p.businessArea} · {local.some(copy=>adopted(copy)?.sourceId===p.id)?'Already in model':'Review before adding'}</small></span>
+          </button>)}
+          {!candidates.length && <p>{filter?'No matches.':'Open Blueprint Library to find starter designs.'}</p>}
+        </section>}
+        <div hidden={shelf} className="desk-layers explorer-model" role="group" aria-label="Company model views">
+        {rows(general)}
         <div className="desk-grouping" role="group" aria-label="Group company tree by">
           <button aria-pressed={!mode.byType} onClick={()=>update({byType:false})}>Business area</button>
           <button aria-pressed={mode.byType} onClick={()=>update({byType:true})}>Object type</button>
         </div>
-        {mode.byType?<ObjectDirectory processes={visible} objects={objects} selected={selection} active={mode.object} term={term} choose={chooseObject} select={select}/>:tree}
+        <div className={mode.byType?'desk-types':'explorer-areas'}>{rows(branches)}</div>
         {assets.failed && <p role="status">Existing asset links unavailable. Showing saved designs.</p>}
-        {!visible.length && (!!term || !planned.length) && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
-        <h2>Company design</h2>
-        {planned.length>0 && local.length>0 && <button aria-pressed={seePlan} onClick={()=>{overview();reviewPlan(!seePlan)}}>{seePlan?'Show processes':'Finance configuration'}</button>}
-        {structure}
-        {plan?.failed ? <p role="status">Company settings unavailable</p> : plan && <button onClick={()=>setSetup('areas')}><Building2/>{foundation ? 'Review company design' : 'Plan Core Finance'}</button>}
-        {tools('core')}
-        <button onClick={()=>go('Company model')}><Network/>Full model <ArrowRight/></button>
+        {!visible.length && !!term && <p>No matching processes.</p>}
+        {rows(systems)}
+        </div>
+        </div>
+        <footer>
+          <button onClick={()=>go('Blueprint library')}><BookOpen/>Blueprint Library</button>
+          <button onClick={()=>go('Settings')}><Settings/>Settings</button>
+        </footer>
       </section>
-      {layer!=='Processes'? <section className="desk-layer">{workspace}</section> : <>
-        <div className="desk-canvas">
-          <div className="desk-path">
+      {layer!=='Processes'? <section className="desk-layer">{workspace(goals)}</section> : <>
+        <div className="desk-canvas" data-focus-item={picked.key}>
+          <div className="desk-path" aria-label="Canvas selection" role="group">
             <button onClick={()=>overview()}>{companyName}</button>
             {(current || floor) && <><ChevronRight/><button onClick={()=>overview(current?.businessArea || floor)}>{current?.businessArea || floor}</button></>}
             {current && <><ChevronRight/><span>{current.name}</span></>}
             {object && <><ChevronRight/><span>{object.title}</span></>}
+            {!current && !object && picked.key!=='company' && picked.title!==floor && <><ChevronRight/><span>{picked.title}</span></>}
           </div>
-          {plan?.revision && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
+          {picked.key==='enterprise' || picked.key.startsWith('peer:')?<EnterpriseCanvas companies={members} current={company}
+            focus={picked.key==='enterprise'?company:picked.key.slice(5)}
+            choose={id=>choose(findItem(nodes,id===company?'company':'peer:'+id)!)}/>:
+          plan?.revision && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
             <>
               {!local.length && <div className="desk-modes" role="group" aria-label="Company design view">
                 <button aria-pressed={!seePlan} onClick={()=>reviewPlan(false)}><Box/>Building</button>
@@ -469,7 +593,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
               <button aria-pressed={!inspecting && !showMap && !spatial} onClick={()=>{showWorkflow(false);mapView(false);setSpatial(false)}}><ListTree/>Hierarchy</button>
               {canInspect && <button aria-pressed={inspecting} onClick={()=>showWorkflow(true)}><Workflow/>Workflow</button>}
               {rehearsal.controls}
-              {!inspecting && <XRay active={object?.id} value={mode.lens} change={lens=>{update({lens,object:''});navigate(company)}}/>}
+              {!inspecting && <XRay active={object?.id} value={mode.lens} change={lens=>{update({lens,item:'company'});navigate(company)}}/>}
             </div>
             {rehearsal.panel}
             {scopedMatches.length===0 ? <div className="desk-empty"><h2>No matches in this view</h2><button onClick={()=>overview()}>Show the company</button></div>
@@ -482,16 +606,16 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
                 </div>
                 {diagram(current,design)}
               </section>
-              : showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={current?.id} choose={select} failed={handoffs.failed}/>
+              : showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={focusedRoom} choose={select} failed={handoffs.failed}/>
               : spatial ? <CompanyCutaway company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
                 (!rehearsal.active || rehearsal.leg?.id===l.id) &&
-                (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} local={local} designs={blueprints} areas={areas} showPlanned={showPlanned} visible={scopedMatches} selected={current?.id} select={select} inspect={inspectArea}/>
+                (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} highlight={areaFocus} local={local} designs={blueprints} areas={areas} showPlanned={showPlanned} visible={scopedMatches} selected={focusedRoom} select={select} inspect={inspectArea}/>
               : <div className="desk-plan">{areaList.map(area=>{
                 const inArea=scopedMatches.filter(p=>p.businessArea===area)
                 if(showPlanned && !groups.includes(area))return <section key={area}><h3>{area}</h3>
                   <button onClick={()=>inspectSettings(area)}><Building2/>Review planned settings</button></section>
                 return inArea.length>0 && <section key={area}><h3>{area}</h3>{inArea.map(p=>
-                  <button key={p.id} aria-pressed={p.id===selection} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{p.ownerRole}{counts.has(p.id) && <b> · {overlay.name} · {counts.get(p.id)}</b>}</small></span></button>)}</section>
+                  <button key={p.id} aria-pressed={p.id===focusedRoom} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{p.ownerRole}{counts.has(p.id) && <b> · {overlay.name} · {counts.get(p.id)}</b>}</small></span></button>)}</section>
               })}</div>}
           </>:<div className="desk-empty">
             <Building/><h2>Design your first process</h2>
@@ -502,9 +626,18 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
             <div className="pf-actions">{guide}<button onClick={()=>go('Business Process Catalog')}>Browse catalog</button></div>
           </div>}
         </div>
-        {object?<ObjectInspector item={object} select={select} step={(p,id)=>open(p,'Blueprint',id)}/>:selection?inspector:<section className="desk-overview" aria-label="Selected design">
+        {extra || (areaFocus && !floor)?<section className="desk-overview" aria-label="Selected design">
+          <strong>{companyName}</strong><h2>{picked.title}</h2>
+          {picked.details}
+          {picked.key!=='enterprise' && picked.children?.map(node=><button key={node.key} onClick={()=>choose(node)}>{node.title}<ArrowRight/></button>)}
+          {picked.rooms?.map(id=>local.find(p=>p.id===id)).map(p=>p && <button key={p.id} onClick={()=>select(p.id)}>{p.name}<ArrowRight/></button>)}
+          {areaFocus && !floor && <p>Planned area · {areaFocus}</p>}
+          {picked.key==='performance' && !local.length && <p>No results yet</p>}
+        </section>:object?<ObjectInspector item={object} select={select} step={(p,id)=>open(p,'Blueprint',id)}/>:selection?inspector:<section className="desk-overview" aria-label="Selected design">
           <strong>{floor?'Business area':org?.entity?'Legal entity · '+org.entity:'Company · Local model'}</strong>
           <h2>{floor || companyName}</h2>
+          {floor && planned.some(path=>path===floor) && <button onClick={()=>inspectSettings(floor)}>Review area settings</button>}
+          {local.length>0 && planned.length>0 && <button onClick={()=>{overview();reviewPlan(!seePlan)}}>{seePlan?'Show processes':'Finance configuration'}</button>}
           {planned.length>0 && !floor && !local.length && <p>Local company design · {planned.length} planned paths</p>}
           {foundation && planned.length>0 && !local.length ? <>
             <h3>Dynamics 365 Finance</h3>
