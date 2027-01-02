@@ -59,7 +59,7 @@ try {
   await button('Customize for company').click()
   await field('Process owner').fill('Partner AP')
   await button('Save changes').click()
-  await expect(page.getByText(/Partner AP · 0 workflows/)).toBeVisible()
+  await expect(page.getByText(/Partner AP · 0 workflow links/)).toBeVisible()
   await button('Open blueprint').click()
   await button('Edit diagram').click()
   await page.locator('.studio .lane-card[data-kind=approval]').first().dblclick()

@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { workflowCount } from '../ui/room-layer'
 import { exampleStrategy } from './strategy'
 import { AgentResponsibility, ObjectTree } from '../components/ObjectTree'
 import { it, expect } from 'vitest'
@@ -79,6 +80,23 @@ function entry(
     },
   }
 }
+it('distinguishes designed, linked and mixed workflow counts',()=>{
+  const design={kind:'Workflow'}, link={kind:'Linked workflow'}
+  expect(workflowCount([])).toBe('0')
+  expect(workflowCount([design])).toBe('1 design')
+  expect(workflowCount([link,link])).toBe('2 links')
+  expect(workflowCount([design,link,{kind:'Cowork task'}])).toBe('3 items')
+})
+it('labels approval responsibilities by role and keeps the step in the details',()=>{
+  const roles=(e:TreeEntry)=>[...indexObjects([e],'a').objects.values()].filter(x=>x.kind==='Responsibility')
+  const e={...entry('one','a'),reviewer:'AP lead'}
+  expect(roles(e)[0]).toMatchObject({title:'AP lead',uses:[{detail:'AP owner reviews proposed resolution'}]})
+  expect(roles(entry('one','a'))[0].title).toBe('AP owner')
+  const approval=b.nodes.find(n=>n.kind==='approval')!
+  const second={...approval,id:'second'}
+  const nodes=[{...approval,lane:'Controller'},second]
+  expect(roles({...e,b:{...b,nodes}}).map(x=>x.title)).toEqual(['Controller','Unassigned reviewer'])
+})
 it('checks each use of one workflow in a company against its own business target', () => {
   const entries=['current','missing','earlier','outdated','unknown'].map(id=>{
     const e=entry(id,'a')

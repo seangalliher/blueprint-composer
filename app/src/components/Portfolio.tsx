@@ -511,7 +511,7 @@ export function Portfolio() {
     <Workflow/><span><strong>{w.name}</strong><small>{!sample && label(p)+' · '}{p.name} · Blueprint v{w.blueprintVersion}{w.blueprintVersion!==blueprints.find(b=>b.id===p.blueprintId)?.version && ' · Current targets unconfirmed'}</small></span><em>{w.lifecycle}</em><ChevronRight/></button>
   const processRow = (p: ManagedProcess) => <button className="pf-row" data-focus={active && stage === 1 && p.id === invoiceId} key={p.id} onClick={() => open(p)}>
     <FileText/><span><strong>{p.name}</strong><small>{!sample && label(p)+' · '}{p.businessArea} · {p.ownerRole}</small></span>
-    <em>{p.workflows.length ? qty(p.workflows.length, 'workflow') : 'No workflow'}</em><ChevronRight/></button>
+    <em>{p.workflows.length ? qty(p.workflows.length, 'workflow link') : 'No workflow link'}</em><ChevronRight/></button>
   const roleRow = ({ p, n }: typeof roles[number]) => {
     const b=blueprints.find(item=>item.id===p.blueprintId)
     const assignment=b&&plans.find(s=>currentStrategy(s,p,b))?.assignments.find(a=>a.stepId===n.id)
@@ -530,7 +530,7 @@ export function Portfolio() {
     {(area || search || gap) && <button onClick={() => setView({ ...view, area: '', search: '', gap: false })}>Clear</button>}</div>
   const grid = <div className="pf-grid">{areas.map(a => <button key={a.name} className="pf-tile" onClick={() => choose(a.name)} data-focus={active && stage === 0 && a.name === 'Source to pay'}>
     <span className="pf-between"><Boxes/><ArrowRight/></span><strong>{a.name}</strong>
-    <span>{a.rows.length + (a.rows.length === 1 ? ' process' : ' processes')} · {qty(a.workflows,'workflow')}</span>
+    <span>{a.rows.length + (a.rows.length === 1 ? ' process' : ' processes')} · {qty(a.workflows,'workflow link')}</span>
     <span className="pf-meter"><i style={{ width: 100 * a.published / a.rows.length + '%' }}/><b style={{ width: 100 * (a.rows.length - a.published - a.uncovered) / a.rows.length + '%' }}/></span>
     <small>{a.published} with published workflows · {a.uncovered} unlinked</small></button>)}</div>
   const visualProps=(p:ManagedProcess,b:Blueprint)=>({
@@ -601,7 +601,7 @@ export function Portfolio() {
     </main>
   }
   const actions=<div className="pf-actions">{!sample && records.length>0 && <button onClick={visitSample}><Compass/>Explore Northwind</button>}{newButton}</div>
-  const totals=<p>{qty(areas.length,'business area')} · {qty(rows.length,'process')} · {qty(workflows.length,'workflow')} · {qty(roles.length,'agent step')}</p>
+  const totals=<p>{qty(areas.length,'business area')} · {qty(rows.length,'process')} · {qty(workflows.length,'workflow link')} · {qty(roles.length,'agent step')}</p>
   const covered=rows.filter(p=>p.workflows.some(w=>w.lifecycle==='published' && w.blueprintVersion===blueprints.find(b=>b.id===p.blueprintId)?.version)).length
   const map = current && <div className="pf-map" data-folded={collapsed}>
     <section id="process-areas" tabIndex={-1} className="area-tree" aria-label="Processes by business area">
@@ -611,7 +611,7 @@ export function Portfolio() {
           <span>{a.name}</span><small>{a.rows.length}</small><ChevronRight/>
         </button>
         {a.rows.map(p=><Fragment key={p.id}><button aria-pressed={p.id===current.id} onClick={()=>preview(p.id)}>
-          <span><span>{p.name}</span><small>{!sample && label(p)+' · '}{qty(p.workflows.length,'workflow')}</small></span>
+          <span><span>{p.name}</span><small>{!sample && label(p)+' · '}{qty(p.workflows.length,'workflow link')}</small></span>
         </button>
         {!sample && current.id===p.id && <a className="pf-skip" href="#workflow-actions" onClick={jumpToSection}>Skip to workflow actions</a>}
         </Fragment>)}
@@ -630,7 +630,7 @@ export function Portfolio() {
         {trail(current).step && <span>Accountable · {participant?.owner||'Unassigned'}</span>}</div>}
       {design && <ProcessDiagram key={current.id} trail={trail(current)} blueprint={design} {...visualProps(current,design)} save={sample?visualProps(current,design).save:undefined}/>}
       <div className="pf-tools" id="workflow-actions" tabIndex={-1} role="group" aria-label={current.name+" workflow actions"}>
-        <button onClick={()=>open(current,'Workflows')}><Workflow/>{qty(current.workflows.length,'workflow')}</button>
+        <button onClick={()=>open(current,'Workflows')}><Workflow/>{qty(current.workflows.length,'workflow link')}</button>
         <button onClick={()=>open(current,'Agents')}><Bot/>{qty(agents(current).length,'agent step')}</button>
         <button onClick={()=>{open(current,'Workflows');setDraft(1)}}><Plus/>Create workflow</button>
       </div>
@@ -695,7 +695,7 @@ export function Portfolio() {
             {process.bpc && <button className="pf-link" onClick={()=>go({page:'Business Process Catalog',search:process.bpc?.bpcRelease==='2026-11'?process.bpc?.bpcSequenceId??'':''})}>Catalog {process.bpc.bpcRelease} / {[process.bpc.bpcAreaTitle,process.bpc.bpcGroup,process.bpc.bpcProcess,process.bpc.bpcScenario].filter(Boolean).join(' / ')} · {process.bpc.bpcSequenceId}</button>}
           </div>
           <div className="pf-between"><h1>{process.name}</h1><div className="pf-actions">{strategyLink(process,blueprint)}{!sample && <a href={workbench({ ...scope, view:'blueprint' })}>Open blueprint editor <ArrowRight/></a>}<button className="pf-primary" disabled={busy} onClick={() => setDraft(1)}><Plus/>Create workflow</button></div></div>
-          <p>{process.ownerRole} · {qty(process.workflows.length,'workflow')} · {qty(agents(process).length,'agent step')}</p>
+          <p>{process.ownerRole} · {qty(process.workflows.length,'workflow link')} · {qty(agents(process).length,'agent step')}</p>
           <div className="pf-tabs">{tabs.map(t => <button key={t} data-focus={active && ((stage === 2 && t === 'Blueprint') || (stage === 3 && t === 'Workflows') || (stage === 6 && t === 'Outcomes'))} disabled={busy} aria-pressed={t === tab} onClick={() => open(process, t)}>{t}</button>)}</div>
           {!sample && (tab==='Overview'||tab==='Blueprint') && blueprint.nodes.length>0 && <button className="pf-primary" onClick={()=>open(process,'Blueprint')}><Network/>Open blueprint</button>}
           {(sample || recovery?.pending || error || localStorage.getItem('composer.activeCheck')) && (tab==='Overview' || tab==='Blueprint') && <ProcessDiagram key={blueprint.id} trail={trail(process)} blueprint={blueprint} {...visualProps(process,blueprint)}/>}
@@ -706,7 +706,7 @@ export function Portfolio() {
               <h3>Who does the work?</h3>
               <div className="pf-chain">{[...new Set(blueprint.nodes.map(n => n.lane))].map(lane => <button key={lane} onClick={() => {trail(process).update({step:blueprint.nodes.find(n=>n.lane===lane)?.id});open(process, 'Blueprint')}}>{lane} <ChevronRight/></button>)}</div>
               <h3>Workflows</h3>{process.workflows.map(w => workflowRow(process,w))}
-              {!process.workflows.length && <p>No workflows yet. Create one from this blueprint.</p>}
+              {!process.workflows.length && <p>No workflow links yet. Create a workflow from this blueprint.</p>}
               {!sample && <a href={workbench({ ...scope, view:'processes' })}>Edit process details <ArrowRight/></a>}</>}
             {tab === 'Blueprint' && <><div className="pf-between"><h2>Process steps · v{blueprint.version}</h2></div>
               {data.origins?.[blueprint.id] && <Attribution origin={data.origins[blueprint.id]}/>}

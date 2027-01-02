@@ -1,5 +1,5 @@
 // Run after npm run build. Only a disposable local workspace is used.
-import { verifyLargeEnterprise, verifySolidFloors, verifyTree } from './tree-selection.mjs'
+import { verifyLargeEnterprise, verifyPlannedAreas, verifySolidFloors, verifyTree } from './tree-selection.mjs'
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
@@ -237,6 +237,8 @@ try {
     await expect(saved.getByRole('button',{name:/Order to cash/})).toHaveCount(0)
     if(process.argv.includes('--require-3d'))await expect(saved.locator('.finance-plot')).toHaveAttribute('data-preview','building',{timeout:15000})
     await shot('Finance-saved')
+    await verifyPlannedAreas(page,['Record to report','Source to pay'])
+    await expect(saved).toContainText('2 of 3 areas included')
     if(process.argv.includes('--require-3d')){
       await saved.getByRole('button',{name:'Show list'}).click()
       await expect(saved.locator('.finance-plot')).toHaveAttribute('data-preview','list')
@@ -412,6 +414,13 @@ try {
     await page.unroute('**/api/company-design/*')
     async function reviewInvoice(){
       await item('invoice').click()
+      const plannedLabel=item('invoice').locator('small')
+      await expect(plannedLabel).toHaveText('Planned')
+      expect(await plannedLabel.evaluate(el=>{
+        const range=document.createRange()
+        range.selectNodeContents(el)
+        return range.getClientRects().length
+      })).toBe(1)
       const next=page.getByRole('region',{name:'Selected design'})
       await expect(next.getByText('Vendor invoice exceptions',{exact:true})).toHaveCount(1)
       await expect(next.getByRole('button',{name:'Save and review blueprint'})).toBeInViewport()
@@ -443,7 +452,10 @@ try {
     await expect(button('Finance configuration')).toHaveCount(0)
     await expect(button('Full model')).toHaveCount(0)
     await button('3D Explorer').click()
-    const ledgerFloor=page.getByRole('region',{name:'Record to report',exact:true})
+    const ledgerFloor=button('Floor 1 · Record to report · No processes yet')
+    const settings=page.getByRole('region',{name:'Selected design'}).getByRole('button',{name:'Review planned settings'})
+    const returnToInvoice=()=>page.locator('.explorer-model [data-model-item^="process:"]').first().click()
+    await expect(page.locator('.desk-canvas')).not.toContainText('Review planned settings')
     await expect(ledgerFloor).toContainText('Floor 1 · Record to report')
     await expect(page.getByRole('region',{name:'Source to pay',exact:true})).toContainText('Floor 2 · Room 1')
     if(process.argv.includes('--require-3d')){
@@ -458,17 +470,24 @@ try {
       await button('Assemble floors').press('Enter')
       await expect(modelCanvas).toHaveAttribute('data-layout','assembled')
       await verifySolidFloors(page,savedAreas)
-      await page.getByRole('button',{name:'Floor 1 · Record to report · No processes yet'}).click()
+      await ledgerFloor.click()
+      await expect(item('area:Record to report')).toHaveAttribute('aria-current','true')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await settings.click()
       await expect(field('Chart of accounts')).toBeFocused()
       await page.keyboard.press('Escape')
+      await returnToInvoice()
     }
     await verifyTree(page,shot)
     await shot('Invoice-floors')
-    await ledgerFloor.getByRole('button',{name:'Review planned settings'}).click()
+    await ledgerFloor.click()
+    await settings.click()
     await expect(field('Chart of accounts')).toBeFocused()
     await page.keyboard.press('Escape')
     await button('Hierarchy').click()
-    await expect(button('Review planned settings')).toBeVisible()
+    await expect(settings).toBeVisible()
+    await expect(page.locator('.desk-canvas')).not.toContainText('Review planned settings')
+    await returnToInvoice()
     await button('Deploy').click()
     await page.getByText('Check Finance connection · SC01').click()
     await button('Review Finance setup').click()
@@ -823,7 +842,7 @@ try {
       await expect(group).toHaveAttribute('aria-current','true')
       await expect(page.locator('.desk-path')).toContainText(title)
       await expect(page.locator('.desk-overview h2')).toHaveText(name)
-      const count=Number(await group.locator('small').textContent())
+      const count=Number.parseInt(await group.locator('small').textContent(),10)
       await expect(inventory.getByRole('button')).toHaveCount(count)
       if(!count)continue
       await inventory.getByRole('button').first().click()

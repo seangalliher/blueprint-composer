@@ -63,6 +63,27 @@ export async function verifyLargeEnterprise(browser,url){
   }
 }
 
+// A saved floor is selectable before the company has any process rooms.
+export async function verifyPlannedAreas(page,areas){
+  const tree=page.locator('.explorer-model')
+  const canvas=page.locator('.desk-canvas')
+  const details=page.getByRole('region',{name:'Selected design'})
+  for(const area of areas){
+    const row=tree.locator('[data-model-item="area:'+area+'"]')
+    await row.press('Enter')
+    await expect(row).toHaveAttribute('aria-current','true')
+    await expect(canvas).toHaveAttribute('data-focus-item','area:'+area)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(details.getByRole('heading',{level:2})).toHaveText(area)
+    await expect(details.getByRole('button',{name:'Add a process'})).toBeVisible()
+    await expect(details.getByRole('button',{name:'Review planned settings'})).toBeVisible()
+    await expect(canvas).not.toContainText('Review planned settings')
+    await expect(page.getByRole('group',{name:'Business area lifecycle'})).toBeVisible()
+  }
+  await tree.locator('[data-model-item="company"]').press('Enter')
+  await expect(page.getByRole('group',{name:'Company lifecycle'})).toBeVisible()
+}
+
 // Compare the rendered interiors to the saved model before the invoice was added.
 export async function verifySolidFloors(page,savedAreas){
   const scene=page.locator('.company-cutaway')
@@ -134,6 +155,8 @@ export async function verifyTree(page,shot){
       await expect(canvas.locator('.room-grid')).toHaveCount(0)
       if(process.argv.includes('--require-3d'))await expect(canvas.locator('.company-cutaway canvas')).toHaveAttribute('data-solid-floors','1',{timeout:15000})
       await expect(button('Add a process')).toBeInViewport()
+      await expect(page.getByRole('region',{name:'Selected design'}).getByRole('button',{name:'Review planned settings'})).toBeVisible()
+      await expect(canvas).not.toContainText('Review planned settings')
       await shot('Tree-empty-area')
       await button('Add a process').click()
       await expect(page.getByLabel('Find catalog process')).toHaveValue('Record to report')
@@ -152,6 +175,13 @@ export async function verifyTree(page,shot){
       await expect(arrow).toHaveAttribute('aria-expanded','true')
       await check(row,name)
     }
+    if(key==='type:Workflows')await expect(row.locator('small')).toHaveText('1 design')
+    if(key==='type:People'){
+      const people=row.locator('../..')
+      await expect(people).toContainText('AP lead')
+      await expect(people).not.toContainText('AP owner reviews proposed resolution')
+      await shot('Tree-people')
+    }
     if(key==='area:Source to pay'){
       await expect(canvas.locator('.scene-floors [data-selected=true]')).toContainText('Source to pay')
       await shot('Tree-floor')
@@ -166,6 +196,10 @@ export async function verifyTree(page,shot){
     for(const view of ['Hierarchy','Process map','3D Explorer']){
       await views.getByRole('button',{name:view,exact:true}).click()
       await check(row,name)
+      if(key==='area:Source to pay' && view!=='Process map'){
+        await expect(canvas.getByRole('heading',{level:2,name:'Business areas and processes'})).toHaveCount(1)
+        await expect(canvas.locator('.desk-plan h3, .company-cutaway h3')).toContainText('Source to pay')
+      }
     }
     if(key.startsWith('process:') || key==='company' || key.startsWith('area:')){
       const headings={
@@ -257,6 +291,15 @@ export async function verifyTree(page,shot){
   await tool.getByRole('button',{name:'Add a shared process to a company'}).click()
   await withinCompany()
   await expect(tool).toContainText('Shared processes')
+  await invoice.click()
+  await check(invoice,'Invoice exception triage')
+  const workflows=tree.locator('[data-model-item="type:Workflows"]')
+  if(!await workflows.isVisible())await button('Expand Workflows, apps and skills').click()
+  await workflows.click()
+  await button('Review workflows').click()
+  await withinCompany()
+  await expect(tool).toContainText('Workflow inventory')
+  await expect(tool).toContainText('0 workflow links')
   await invoice.click()
   await check(invoice,'Invoice exception triage')
   console.log('Tree selection, disclosure, view and stage round trip passed for',seen.size,'distinct items')
