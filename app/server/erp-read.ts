@@ -16,11 +16,29 @@ type ReadPhase = 'starting the connection' | 'confirming initialization' | 'list
 class HttpFailure extends Error {
   constructor(readonly status:number){super()}
 }
+// Report structural failures using fixed labels only. Zod paths, issue messages,
+// unknown property names and input values can contain business data.
+function formatProblem(error:unknown){
+  if(error instanceof SyntaxError)return 'The tool text was not valid JSON.'
+  if(!(error instanceof z.ZodError))return 'The result could not be decoded.'
+  const reasons=new Set<string>()
+  for(const {code,path} of error.issues){
+    const [outer,inner]=path
+    if(outer==='Success')reasons.add('Unconfirmed success flag')
+    else if(outer==='Result'){
+      if(inner==='Value')reasons.add(code==='too_big'?'Multiple rows':'Missing or invalid row list')
+      else if(inner==='DeepLinks')reasons.add('Unsupported citation format')
+      else reasons.add(code==='unrecognized_keys'?'Unexpected result fields':'Missing or invalid result object')
+    }else reasons.add(code==='unrecognized_keys'?'Unexpected response fields':'Unexpected response type')
+  }
+  return Array.from(reasons).join('. ')+'.'
+}
 export class PrerequisiteFailure extends Error {
   constructor(phase:ReadPhase, label:typeof prerequisites[number][2]|undefined, error:unknown){
     const status=error instanceof HttpFailure && [400,401,403,404,408,429,500,502,504].includes(error.status)
       ? ' (HTTP '+error.status+')' : ''
-    super('Finance stopped while '+phase+(label?' for '+label:'')+status+'. No prerequisites were verified. No changes were submitted.')
+    const detail=phase==='checking the result format'?' '+formatProblem(error):''
+    super('Finance stopped while '+phase+(label?' for '+label:'')+status+'.'+detail+' No prerequisites were verified. No changes were submitted.')
   }
 }
 

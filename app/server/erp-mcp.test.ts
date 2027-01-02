@@ -227,10 +227,31 @@ describe('simulated ERP MCP',()=>{
     ]){
       const {send,requests}=transport([],false,true,{Result:value})
       const run=readPrerequisites(target,scope,'test',new AbortController().signal,()=>true,send)
-      await expect(run).rejects.toThrow(/for Legal entity\. No prerequisites were verified/)
+      await expect(run).rejects.toThrow(/for Legal entity\. .*No prerequisites were verified/)
       await expect(run).rejects.not.toThrow(/private|OTHER/i)
       expect(requests.filter(method=>method==='tools/call')).toHaveLength(1)
     }
+  })
+  it.each([
+    ['private text','not valid JSON'],
+    ['[]','Unexpected response type'],
+    ['{"private":true}','Missing or invalid result object. Unexpected response fields'],
+    ['{"Result":{"Value":[]},"Success":false}','Unconfirmed success flag'],
+    ['{"Result":{"Value":"private"}}','Missing or invalid row list'],
+    ['{"Result":{"Value":[],"private":1}}','Unexpected result fields'],
+    ['{"Result":{"Value":[{},{}]}}','Multiple rows'],
+    ['{"Result":{"Value":[],"DeepLinks":[{"Url":"private"}]}}','Unsupported citation format'],
+  ])('explains malformed result %# without forwarding data or querying the next key',async(text,reason)=>{
+    const {send,requests}=transport([])
+    const reader:typeof fetch=async(url,options)=>{
+      const {id}=JSON.parse(String(options?.body))
+      if(id!==3)return send(url,options)
+      return Response.json({id,jsonrpc:'2.0',result:{content:[{type:'text',text}]}})
+    }
+    const run=readPrerequisites(target,scope,'test',new AbortController().signal,()=>true,reader)
+    await expect(run).rejects.toThrow(reason)
+    await expect(run).rejects.not.toThrow(/private|NW02|SELECT|https:/i)
+    expect(requests).toEqual(['initialize','notifications/initialized','tools/list'])
   })
   it('rejects wrong targets, unsafe keys and mismatched records',async()=>{
     const {requests,send}=transport([{LegalEntityId:'NW03'}])
