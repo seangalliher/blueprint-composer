@@ -1,5 +1,68 @@
 import {expect} from '@playwright/test'
 
+// Keep the real walkthrough database untouched. Only this page sees the large directory.
+export async function verifyLargeEnterprise(browser,url){
+  const page=await browser.newPage({viewport:{width:1280,height:720}})
+  try{
+    const companies=Array.from({length:600},(_,i)=>{
+      const n=String(i+1).padStart(3,'0')
+      return {id:crypto.randomUUID(),name:'Company '+n,entity:'N'+n,version:1}
+    })
+    const edges=[{owner:companies[598].id,child:companies[599].id,basisPoints:10000}]
+    await page.route('**/api/companies?include=groups',route=>route.fulfill({json:{companies,adoptions:[],groups:[]}}))
+    await page.route('**/api/company-ownership?*',route=>route.fulfill({json:{edges}}))
+    await page.route('**/api/enterprise-scope',route=>route.fulfill({json:{companies:[],direction:null}}))
+    await page.goto(url)
+    await page.getByRole('button',{name:'Enterprise structure',exact:true}).click()
+    const tree=page.locator('.desk-tree')
+    const search=tree.getByLabel('Find in enterprise')
+    const last=tree.getByRole('button',{name:'Company 600',exact:true})
+    const canvas=page.locator('.ownership-canvas')
+    const card=canvas.locator('.owner-group button[aria-pressed=true]')
+    await expect(canvas).toContainText('Current ownership')
+    await search.fill('n600')
+    await expect(tree.locator('[data-model-item^="peer:"]')).toHaveCount(2)
+    await expect(tree.getByRole('button',{name:'Company 599',exact:true})).toBeVisible()
+    await last.press('Space')
+    await expect(last).toBeFocused()
+    await expect(last).toHaveAttribute('aria-current','true')
+    await expect(card).toContainText('N600')
+    await expect(card).toBeInViewport({ratio:0.95})
+    await expect(page.locator('.desk-overview h2')).toHaveText('Company 600')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const list=canvas.getByRole('button',{name:'List',exact:true})
+    await expect(list).toBeInViewport()
+    await list.click()
+    await expect(card).toBeInViewport({ratio:0.95})
+    await canvas.locator('.owner-group button').first().click()
+    await expect(tree.locator('[aria-current=true]')).toHaveText('Company 001')
+    await expect(tree.locator('[aria-current=true]')).toBeInViewport()
+    await last.click()
+    await expect(card).toContainText('N600')
+    await expect(card).toBeInViewport({ratio:0.95})
+    await canvas.locator('.owner-group button').first().scrollIntoViewIfNeeded()
+    await expect(card).not.toBeInViewport()
+    await last.click()
+    await expect(card).toBeInViewport({ratio:0.95})
+    await page.setViewportSize({width:820,height:780})
+    await canvas.getByRole('button',{name:'Hierarchy'}).click()
+    await expect(card).toBeInViewport({ratio:0.95})
+    await expect(canvas.getByRole('button',{name:'Hierarchy'})).toBeInViewport()
+    await page.setViewportSize({width:390,height:780})
+    const fold=tree.getByRole('button',{name:'Collapse Company 599',exact:true})
+    await expect(fold.locator('svg')).toBeVisible()
+    await fold.click()
+    await expect(last).toBeHidden()
+    await expect(card).toContainText('N600')
+    await tree.getByRole('button',{name:'Expand Company 599',exact:true}).click()
+    await expect(last).toHaveAttribute('aria-current','true')
+    await expect(page.locator('.desk-overview h2')).toHaveText('Company 600')
+    console.log('600-company selection, code search, reverse navigation and view switches passed')
+  }finally{
+    await page.close()
+  }
+}
+
 // Run in the disposable Core Finance company after adopting its invoice process.
 export async function verifyTree(page,shot){
   const tree=page.locator('.explorer-model')
@@ -19,8 +82,8 @@ export async function verifyTree(page,shot){
     await expect(canvas).toHaveAttribute('data-focus-item',await row.getAttribute('data-model-item'))
     expect(new URL(page.url()).pathname).toBe(new URL(initial).pathname)
   }
-  const roots=tree.locator(':scope > .model-branch > .model-line [data-model-item] span')
-  await expect(roots).toHaveText(['Enterprise structure','Strategy','Objectives and OKRs','Business capabilities','Business processes','People and agents','Workflows, apps and skills','Core business systems','Performance and outcomes'])
+  const roots=tree.locator(':scope > .model-branch > div[id] > .model-branch > .model-line [data-model-item] span')
+  await expect(roots).toHaveText(['Strategy','Objectives and OKRs','Business capabilities','Business processes','People and agents','Workflows, apps and skills','Core business systems','Performance and outcomes'])
   await expect(tree.getByRole('group',{name:'Group company tree by'})).toHaveCount(0)
   const rows=tree.locator('[data-model-item]')
   const count=await rows.count()
@@ -51,10 +114,8 @@ export async function verifyTree(page,shot){
       await shot('Tree-system')
     }
     if(key.startsWith('outcome:'))await shot('Tree-outcome')
-    const enterprise=key==='enterprise' || key.startsWith('peer:')
-    const views=canvas.getByRole('group',{name:enterprise?'Enterprise view':'Process view'})
-    if(enterprise)await expect(canvas.locator('.ownership-canvas [aria-pressed=true] strong')).toHaveText(key.startsWith('peer:')?name:'Summit Components')
-    for(const view of enterprise?['List','Hierarchy']:['Hierarchy','Process map','3D Explorer']){
+    const views=canvas.getByRole('group',{name:'Process view'})
+    for(const view of ['Hierarchy','Process map','3D Explorer']){
       await views.getByRole('button',{name:view,exact:true}).click()
       await check(row,name)
     }
@@ -68,7 +129,7 @@ export async function verifyTree(page,shot){
       await button('3D Explorer').click()
     }
   }
-  for(const key of ['enterprise','strategy','goals','capabilities','processes','area:Source to pay','core','finance','performance','type:Agents','participants','tools'])expect(seen.has(key),key).toBe(true)
+  for(const key of ['company','strategy','goals','capabilities','processes','area:Source to pay','core','finance','performance','type:Agents','participants','tools'])expect(seen.has(key),key).toBe(true)
   for(const prefix of ['process:','object:','outcome:'])expect([...seen].some(k=>k.startsWith(prefix)),prefix).toBe(true)
   await tree.locator('[data-model-item=company]').click()
   await canvas.locator('.room-grid button').filter({hasText:'Invoice exception triage'}).first().click()
@@ -110,8 +171,11 @@ export async function verifyTree(page,shot){
   await tool.getByRole('button',{name:'Diagnostics'}).click()
   await withinCompany()
   await expect(tool).toContainText('Workspace diagnostics')
-  await tree.locator('[data-model-item=enterprise]').click()
-  await expect(canvas.locator('.ownership-canvas')).toBeVisible()
+  await button('Up to enterprise').click()
+  await expect(canvas.locator('.ownership-canvas [aria-pressed=true] strong')).toHaveText('Summit Components')
+  await expect(company).toHaveText('Entire enterprise')
+  await button('Open company').click()
+  await expect(company).toHaveText('Summit Components')
   await page.locator('.desk-tree footer').getByRole('button',{name:'Blueprint Library'}).click()
   await withinCompany()
   await expect(tool).toContainText('Blueprint Library')

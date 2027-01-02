@@ -55,6 +55,7 @@ import { enterpriseReports } from '../src/domain/enterprise-reports.js'
 import { goalEvidence } from '../src/domain/goal-evidence.js'
 import { reviewInput, assess as assessOutcome } from '../src/domain/outcome-review.js'
 import { designKey, goalItems, type HistoricalReading, type GoalSnapshot } from '../src/domain/goal-history.js'
+import {enterpriseDirection,type EnterpriseIndex as EnterpriseScope} from '../src/domain/enterprise-direction.js'
 import { businessModel, type BusinessModel } from '../src/domain/business-model.js'
 import { comparisonInput, savedComparison, validEstimates } from '../src/domain/saved-comparison.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
@@ -4025,6 +4026,32 @@ export class BlueprintStore {
     if (!selection) throw new ApiError('VERSION_CONFLICT')
     this.database.prepare("INSERT OR REPLACE INTO metadata (key,value) VALUES ('recent-design',?)").run(JSON.stringify(selection))
     return selection
+  }
+
+  enterpriseDirection() {
+    const row=this.database.prepare("SELECT value FROM metadata WHERE key='enterprise-direction'").get()
+    return row ? enterpriseDirection.parse(JSON.parse(String(row.value))) : null
+  }
+
+  enterpriseScope():EnterpriseScope {
+    const latest=this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 1')
+    const companies=this.directory().companies.map(({id})=>{
+      const row=latest.get(id)
+      const design=row && JSON.parse(String(row.data)) as Proposal
+      return {id,model:this.companyModel(id)??null,financeAreas:design?.draft.financeAreas??[]}
+    })
+    return {direction:this.enterpriseDirection(),companies}
+  }
+
+  saveEnterpriseDirection(value:unknown) {
+    const input=enterpriseDirection.safeParse(value)
+    if(!input.success)throw new ProcessCatalogError('invalid')
+    return this.transaction(()=>{
+      if((this.enterpriseDirection()?.version??0)!==input.data.version)throw new ApiError('VERSION_CONFLICT')
+      const saved={...input.data,version:input.data.version+1}
+      this.database.prepare("INSERT OR REPLACE INTO metadata (key,value) VALUES ('enterprise-direction',?)").run(JSON.stringify(saved))
+      return saved
+    })
   }
 
   homeGroups() {

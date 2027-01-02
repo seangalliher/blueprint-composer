@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 export type ModelItem={
+  open?:()=>void
   key:string
   title:string
   icon?:LucideIcon
