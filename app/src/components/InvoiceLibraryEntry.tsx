@@ -62,11 +62,10 @@ export function InvoiceLibraryEntry({disabled,review}:{disabled:boolean;review:(
       if(turn===generation.current)lock(false)
     }
   }
-  return <details>
-    <summary>Vendor invoice exceptions</summary>
+  return <>
     <p>Compare the invoice with orders and receipts. Prepare a note for human review.</p>
     <p>The starter never posts invoices or releases payments. Saving it adds a local library copy only.</p>
-    <button disabled={disabled || busy} onClick={prepare}>{busy?'Opening…':'Save and review blueprint'}</button>
+    <button className="pf-primary" disabled={disabled || busy} onClick={prepare}>{busy?'Opening…':'Save and review blueprint'}</button>
     {failed && <p role="alert">Could not open the starter. Check your local library before retrying.</p>}
-  </details>
+  </>
 }

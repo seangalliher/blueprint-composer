@@ -108,7 +108,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   navigate:(company:string,library?:boolean,process?:string,fromTree?:boolean,stage?:Stage)=>void
   tools:(intent:'create'|'core'|'attach',focus?:ManagedProcess)=>ReactNode
   guide:ReactNode
-  go:(page:'Company model'|'Business Process Catalog'|'Blueprint library'|'Portfolio'|'Insights'|'Settings'|'Workflows'|'Agents')=>void
+  go:(page:'Company model'|'Business Process Catalog'|'Blueprint library'|'Portfolio'|'Insights'|'Settings'|'Workflows'|'Agents',catalogQuery?:string)=>void
   open:(p:ManagedProcess,tab:'Overview'|'Blueprint'|'Workflows'|'Agents'|'Outcomes',step?:string,point?:TraceReturn)=>void
   visit:()=>void
   sample:boolean
@@ -318,8 +318,6 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
         {current && design ? <>
           <strong>{current.businessArea} · Blueprint v{design.version}</strong>
           <h2>{current.name}</h2>
-          {!library && <button onClick={()=>go('Company model')}>Full model</button>}
-          {!library && planned.length>0 && <button onClick={()=>{overview();reviewPlan(true)}}>Finance configuration</button>}
           {stage==='Build' && !library && plan?.view && foundation?.core?.mode==='New company' &&
             bundle?.collection.id==='vendor-invoice-exceptions' && <CompanyInvoiceCheck
               key={JSON.stringify([current.id,design.version,plan.view.fingerprint,plan.revision?.version,plan.view.buildProgress])}
@@ -475,7 +473,8 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
       rooms:[...roomObjects(objects,key).keys()],
       details:key==='People'?<button onClick={()=>showLayer('People and tools')}>People and tools</button>:
         key==='Workflows'?<button onClick={()=>go('Workflows')}>Review workflows</button>:
-        key==='Agents'?<button onClick={()=>go('Agents')}>Review agent steps</button>:null}]
+        key==='Agents'?<button onClick={()=>go('Agents')}>Review agent steps</button>:
+        !children.length?<p role="status">{term?'No matching '+title.toLowerCase()+' in this search.':'No '+title.toLowerCase()+' linked to a process in this company yet.'}</p>:null}]
   })
   const grouped=(key:string,title:string,icon:typeof Network,children:ModelItem[]):ModelItem=>({
     key,title,icon,children,note:String(children.reduce((total,node)=>total+(node.children?.length??0),0)),
@@ -709,10 +708,13 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
         </div>
         {extra || (areaFocus && !floor)?<section className="desk-overview" aria-label="Selected design">
           <strong>{companyName}</strong><h2>{picked.title}</h2>
+          {emptyArea && <>
+            <p>No processes yet. Choose a process from the Business Process Catalog to review for {companyName}.</p>
+            <button className="pf-primary" onClick={()=>go('Business Process Catalog',areaFocus)}>Add a process <ArrowRight/></button>
+          </>}
           {picked.details}
           {picked.key!=='company' && picked.children?.map(node=><button key={node.key} onClick={()=>choose(node)}>{node.title}<ArrowRight/></button>)}
           {picked.rooms?.map(id=>local.find(p=>p.id===id)).map(p=>p && <button key={p.id} onClick={()=>select(p.id)}>{p.name}<ArrowRight/></button>)}
-          {areaFocus && !floor && <p>{areaFocus} · No processes yet</p>}
           {picked.key==='performance' && !local.length && <p>No results yet</p>}
         </section>:object?<ObjectInspector item={object} select={select} step={(p,id)=>open(p,'Blueprint',id)}/>:selection?inspector:<section className="desk-overview" aria-label="Selected design">
           <strong>{floor?'Business area':org?.entity?'Legal entity · '+org.entity:'Company · Local model'}</strong>

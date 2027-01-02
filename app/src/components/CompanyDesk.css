@@ -54,6 +54,8 @@
 .pf .desk-tree details button:not(.modal *){padding-left:30px;font-size:13px}
 .pf .desk-tree button:not(.modal *):is([aria-pressed=true],:hover),.pf .desk-overview button:not(.modal *):hover,.pf .desk-modes button[aria-pressed=true]:not(.modal *){background:var(--pbc-accent-soft);color:var(--pbc-link)}
 .pf .desk-overview button svg:last-child{margin-left:auto}
+.pf .desk-overview button.pf-primary:not(.modal *){background:var(--pbc-accent);color:var(--pbc-accent-fg);padding:10px 14px}
+.pf .desk-overview button.pf-primary:not(.modal *):hover{background:var(--pbc-accent-hover)}
 .pf .desk-body h1{font-size:24px}
 .desk-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:18px 0}
 .desk-metrics span{font-size:12px;padding:10px 7px;border-radius:9px;border:1px solid var(--pbc-border);color:var(--pbc-text-muted)}
