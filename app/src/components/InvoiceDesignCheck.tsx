@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowRight } from 'lucide-react'
 import { trialResult } from '../domain/invoice-trial'
 import type { InvoiceDesignCheck } from '../domain/invoice-design-check'
 import type { CompanyView } from '../domain/company-design'
+import { ClashFollowUp } from './ClashFollowUp'
 import { saveInvoiceLimit } from '../ui/invoice-limit'
 import './InvoiceDesignCheck.css'
 
@@ -50,6 +51,9 @@ export function InvoiceLimitReview({check,view,panel,inspect,settings,refresh,bl
     {status==='clash' && <>
       <p><AlertTriangle aria-hidden="true"/> Resolve this difference before creating a Studio draft.</p>
       {reason && <p>{reason}</p>}
+      {state==='start' && step && <ClashFollowUp view={view} owner={saved.draft.owner}
+        target={{company:saved.company,process:process.id,processVersion:process.version,blueprint:process.blueprint,
+          revision:process.revision,step:step.id,policy:saved.version}} blocked={blocked} refresh={refresh}/>}
       {percent && review && <section ref={proposal} aria-label="Proposed workflow change" tabIndex={-1}>
         <h3>Use {percent}% in the workflow</h3>
         <p>On a sample $101.50 invoice for a $100 order, the route changes from

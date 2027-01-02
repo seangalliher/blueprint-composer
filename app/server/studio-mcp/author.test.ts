@@ -567,6 +567,36 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     }
   })
 
+  it('blocks self-review in both Studio endpoints before contacting the workflow tool',async()=>{
+    const dir=makeTempDir()
+    const db=new BlueprintStore(dir,getSeedBlueprints())
+    const company=db.saveCompany({name:'Company fixture',entity:'',version:1})
+    const source=db.listProcesses().find(p=>p.blueprintId==='invoice-exception-triage')!
+    const local=db.adoptProcess({companyId:company.id,companyVersion:1,processId:source.id,
+      processVersion:source.version,blueprintVersion:1,owner:'AP',reviewer:'Controller',metric:'Minutes',
+      direction:'reduce',goal:'Review promptly',today:'Manual',changes:'Review roles'})
+    const draft=db.getBlueprint(local.blueprintId)!
+    draft.nodes.find(n=>n.kind==='approval')!.lane=draft.nodes.find(n=>n.kind==='agent')!.lane
+    const saved=db.saveEditedBlueprint(draft)
+    db.close()
+    const h=makeMcpHarness({grouping:true,publishing:{grants:approvedPublishGrants,tool:publishableManageWorkflowsTool}})
+    await h.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const api=await startPublishRoutes(h,dir)
+    try{
+      const input={processId:local.id,processVersion:local.version,blueprintVersion:saved.version}
+      const deployment={company:{id:company.id,version:1},environmentId:SANDBOX_ENV_ID,
+        signInKey:(await h.connection.status()).signInKey,blueprintId:saved.id,ownedFieldsHash:'a'.repeat(64)}
+      const preview=await api.postJson('/api/studio/mcp/validate',input)
+      expect(preview.status).toBe(422)
+      expect(JSON.stringify(preview.json)).toContain('approval role conflict')
+      const create=await api.postJson('/api/studio/mcp/create',{...input,deployment,
+        confirmEnvironmentId:SANDBOX_ENV_ID,confirmDisplayName:'Invoice exception triage'})
+      expect(create.status).toBe(422)
+      expect(JSON.stringify(create.json)).toContain('approval role conflict')
+      expect(h.calls.filter(c=>c.action==='validate' || c.action==='create')).toEqual([])
+    }finally{await api.close()}
+  })
+
   it('validates the adopted price rule and reads back a separate company workflow', async () => {
     const dir = makeTempDir()
     const db = new BlueprintStore(dir, getSeedBlueprints())

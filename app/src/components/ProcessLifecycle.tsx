@@ -35,7 +35,7 @@ export function ProcessLifecycle({stage,process:p,design,company,blocked,policyB
   return <div className="studio-cycle">
     <strong>{stageName(stage)}</strong>
     {stage==='Design' && <div className="pf-actions">
-      <button className="pf-primary" disabled={blocked || !design.nodes.length} onClick={()=>open(p,'Blueprint')}>Open blueprint <ArrowRight/></button>
+      <button className={policyBlocked?undefined:'pf-primary'} disabled={blocked || !design.nodes.length} onClick={()=>open(p,'Blueprint')}>Open blueprint <ArrowRight/></button>
       <button onClick={()=>open(p,'Overview')}>Process details</button>
       <button onClick={()=>open(p,'Agents')}>Responsibilities</button>
     </div>}

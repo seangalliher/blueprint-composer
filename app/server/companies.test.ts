@@ -415,6 +415,13 @@ it('switches only an undeployed company invoice variant, retaining step links an
     const initial=design('1%')
     const one={...initial,percent:1 as const}
     const before=db.companyDesign(company.id)
+    const limit={company:company.id,process:local.id,processVersion:local.version,blueprint:local.blueprintId,
+      revision:1,step:'step-4',policy:1}
+    expect(()=>db.flagClash({...limit,policy:0})).toThrow()
+    expect(()=>db.flagClash({...limit,step:'step-1'})).toThrow()
+    expect(db.flagClash(limit)).toMatchObject({owner:'AP',policy:1})
+    expect(db.ownerFlags(before)).toHaveLength(1)
+    expect(db.companyDesign(company.id).fingerprint).toBe(before.fingerprint)
     expect(invoiceDesignCheck(before,company.id,local.id,1)).toMatchObject({
       status:'clash',step:{id:'step-4'},percent:1,rule:{blocked:true,points:100},
     })
@@ -502,6 +509,8 @@ it('switches only an undeployed company invoice variant, retaining step links an
     expect(JSON.stringify(stopped)).not.toContain('triggerBody')
     expect(db.invoiceSwitchFailures(company.id,sister.id)).toEqual([])
     const updated=db.alignInvoice(source,one)
+    expect(db.ownerFlags(updated)).toEqual([])
+    expect(()=>db.flagClash(limit)).toThrow()
     expect(invoiceDesignCheck(updated,company.id,local.id,2)).toMatchObject({
       status:'aligned',rule:{blocked:false,points:100},percent:undefined,
     })
@@ -770,6 +779,62 @@ it('rechecks the company and adopted processes before recording a local design r
    expect(s.companyDesign(c.id).fingerprint).not.toBe(fingerprint)
   }finally{s.close();rmSync(path,{recursive:true,force:true})}
 })
+
+it('blocks a shared preparer and reviewer and saves only the chosen company approval role',()=>{
+  const path=mkdtempSync(join(tmpdir(),'approval-role-'))
+  let db=new BlueprintStore(path,getSeedBlueprints())
+  try {
+    const profile=db.saveCompany({name:'North',entity:'',version:1})
+    const other=db.saveCompany({name:'South',entity:'',version:1})
+    const source=db.listProcesses().find(p=>p.blueprintId==='invoice-exception-triage')!
+    const adopt=(companyId:string)=>db.adoptProcess({companyId,companyVersion:1,processId:source.id,
+      processVersion:source.version,blueprintVersion:1,owner:'Finance',reviewer:'Controller',metric:'Time',
+      goal:'Review invoices',today:'',changes:'',direction:'reduce'})
+    const p=adopt(profile.id)
+    const peer=adopt(other.id)
+    const draft=db.getBlueprint(p.blueprintId)!
+    const step=draft.nodes.find(n=>n.kind==='approval')!
+    step.lane=draft.nodes.find(n=>n.kind==='agent')!.lane
+    const saved=db.saveEditedBlueprint(draft)
+    const input={company:profile.id,companyVersion:1,process:p.id,processVersion:p.version,
+      blueprint:saved.id,revision:saved.version,step:step.id,role:'Controller'}
+    expect(()=>db.checkStudioDesign(p.id)).toThrow()
+    expect(()=>db.checkStudioDesign(peer.id)).not.toThrow()
+    for(const change of [{company:other.id},{process:peer.id},{step:'invoice-explain'},
+      {companyVersion:2},{processVersion:2},{revision:1},{role:step.lane},{role:'TBD'}]){
+      expect(()=>db.saveApprovalRole({...input,...change})).toThrow()
+    }
+    const target={company:profile.id,process:p.id,processVersion:p.version,
+      blueprint:saved.id,revision:saved.version,step:step.id,policy:0}
+    expect(()=>db.flagClash({...target,owner:'Review team'})).toThrow()
+    expect(()=>db.flagClash({...target,company:other.id})).toThrow()
+    expect(()=>db.flagClash({...target,revision:1})).toThrow()
+    const flag=db.flagClash(target)
+    expect(flag.owner).toBe('Finance')
+    db.close()
+    db=new BlueprintStore(path,[])
+    expect(db.flagClash(target)).toEqual(flag)
+    expect(db.ownerFlags(db.companyDesign(profile.id))).toEqual([flag])
+    expect(db.ownerFlags(db.companyDesign(other.id))).toEqual([])
+    expect(()=>db.checkStudioDesign(p.id)).toThrow()
+    const fixed=db.saveApprovalRole(input)
+    expect(db.ownerFlags(db.companyDesign(profile.id))).toEqual([])
+    expect(()=>db.flagClash(target)).toThrow()
+    expect(fixed).toMatchObject({version:3,reviewStatus:'draft'})
+    expect(fixed.nodes).toEqual(saved.nodes.map(n=>n.id===step.id?{...n,lane:'Controller'}:n))
+    expect(()=>db.saveApprovalRole(input)).toThrow()
+    db.close()
+    db=new BlueprintStore(path,[])
+    expect(()=>db.checkStudioDesign(p.id)).not.toThrow()
+    expect(db.getBlueprintRevision(draft.id,2)?.snapshot).toEqual(saved)
+    expect(db.getBlueprint(peer.blueprintId)?.version).toBe(1)
+    expect(db.getBlueprint(source.blueprintId)?.version).toBe(1)
+  }finally{
+    db.close()
+    rmSync(path,{recursive:true,force:true})
+  }
+})
+
 
 it('maps the imported collection to suggested controls using its step bindings',async()=>{
   const path=mkdtempSync(join(tmpdir(),'company-plan-'))

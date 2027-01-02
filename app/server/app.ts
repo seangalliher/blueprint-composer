@@ -686,9 +686,11 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   app.get('/api/company-design/:id',(req,res)=>{
     const view=store.companyDesign(req.params.id)
     res.setHeader('Cache-Control','no-store')
-    res.json({...view,invoiceChecks:store.invoiceChecks(view.current.company.id),buildProgress:buildProgress(view,store,()=>readRegistration(configuration.dataDirectory))})
+    res.json({...view,ownerFlags:store.ownerFlags(view),invoiceChecks:store.invoiceChecks(view.current.company.id),buildProgress:buildProgress(view,store,()=>readRegistration(configuration.dataDirectory))})
   })
   app.post('/api/company-blueprints/core-finance',(req,res)=>res.json(store.startFinanceCompany(req.body)))
+  app.post('/api/company-design/flag-clash',(req,res)=>res.json(store.flagClash(req.body)))
+  app.post('/api/company-design/approval-role',(req,res)=>res.json(store.saveApprovalRole(req.body)))
   app.post('/api/company-design',(req,res)=>res.json(store.saveCompanyDesign(req.body)))
   app.get('/api/execution-choices/:id',(req,res)=>res.json(store.executionChoices(req.params.id,req.query.blueprint,req.query.cadence)))
   app.post('/api/execution-choices',(req,res)=>res.json(store.saveChoice(req.body)))

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { approvalRoles, changeReviewer } from './approval-roles'
 import { controlChanges } from './control-changes'
 import { initialLinks, inspectLinks } from './step-map'
 import { checkApprovals, draftApprovalChecks, sharedRevisionReview } from './approval-regression'
@@ -503,4 +504,34 @@ it('requests a review for a replacement route even when neither original alterna
     row.review[0]==='Verify independent sign-offs · Manager now covers both approvals · backup')).toBe(true)
   after.nodes.find(n=>n.id==='backup')!.lane='Backup reviewer'
   expect(draftApprovalChecks(before,after)!.findings).toEqual([])
+})
+
+it.each(['action','agent'] as const)('marks a role preparing and reviewing the same work · %s', kind=>{
+  const draft:Blueprint={...shared,
+    nodes:[...shared.nodes,{...node('prepare',kind),lane:'  MANAGER  '}],
+    edges:[...shared.edges,edge('start','prepare'),edge('prepare','review')]}
+  expect(approvalRoles(draft).conflicts).toMatchObject([{
+    approval:{id:'review'},preparers:[{id:'prepare'}],
+  }])
+  expect(changeReviewer(draft,'review',' manager ')).toBeUndefined()
+  expect(changeReviewer(draft,'review','TBD')).toBeUndefined()
+  const revised=changeReviewer(draft,'review','Controller')!
+  expect(approvalRoles(revised)).toEqual({conflicts:[]})
+  expect(revised.edges).toEqual(draft.edges)
+  expect(draft.nodes[1].lane).toBe('Manager')
+})
+
+it('ignores downstream retry work and preparers on a separate branch',()=>{
+  const separate={...shared,nodes:[...shared.nodes,node('other','agent')],
+    edges:[...shared.edges,edge('start','other'),edge('other','stop')]}
+  expect(approvalRoles(separate)).toEqual({conflicts:[]})
+  const unassigned=structuredClone(separate)
+  unassigned.nodes[1].lane='Unassigned'
+  expect(approvalRoles(unassigned).conflicts[0].title).toContain('no assigned role')
+  expect(changeReviewer(unassigned,'review','Manager')).toBeUndefined()
+  expect(approvalRoles(changeReviewer(unassigned,'review','Controller')!).conflicts).toEqual([])
+  expect(approvalRoles({...shared,edges:[]}).unknown).toContain('paths')
+  const unknown={...separate,nodes:separate.nodes.map(n=>n.id==='other'?{...n,lane:'Unknown'}:n),
+    edges:[...separate.edges,edge('other','review')]}
+  expect(approvalRoles(unknown).unknown).toContain('assigned role')
 })

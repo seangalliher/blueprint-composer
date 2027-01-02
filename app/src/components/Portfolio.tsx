@@ -891,7 +891,7 @@ export function Portfolio() {
             company={deskCompany} library={view.homeLibrary} selection={selectedRoom}
             layer={view.layer} stage={view.stage} simulate={invoiceComparison}
             focusStep={(p,step)=>trail(p).update({step,flow:false})}
-            diagram={(p,b,clashStep)=><ProcessDiagram clashStep={clashStep} key={revisionKey(p)} blueprint={b} trail={trail(p)}
+            diagram={(p,b,clashSteps)=><ProcessDiagram clashSteps={clashSteps} key={revisionKey(p)} blueprint={b} trail={trail(p)}
               collection={data.origins?.[b.id]?.collection} workflows={p.workflows} cadence={cadence}/>}
             build={p=>{open(p,'Workflows');setDraft(1)}}
             phase={stage=>go({...view,stage})}

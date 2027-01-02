@@ -28,6 +28,8 @@ const errors = {
   NATIVE_UI_CHANGED: [502, 'The native generator controls or save confirmation could not be verified. Check the dedicated workflow UI before retrying.'],
   NATIVE_UNSAFE_WORKFLOW: [422, 'The generator must be a dedicated workflow containing only the inline Agent, with no tools or attachments.'],
   NATIVE_BUSY: [409, 'The dedicated native Agent is already running. Wait for it to stop before submitting another job.'],
+  STUDIO_APPROVAL_CONFLICT: [422, 'Resolve the approval role conflict in the workflow before creating a Studio draft.'],
+  STUDIO_APPROVAL_UNKNOWN: [422, 'Check the workflow paths and missing approval roles before creating a Studio draft.'],
   INVALID_STUDIO_DRAFT: [422, 'Select a saved process and its current blueprint version with one to four explicit agent roles.'],
   STUDIO_DRAFT_AGENT_STEPS: [422, 'A Copilot Studio draft is built from one to four agent steps, and this blueprint has none or more than four. In the Blueprint view, select a read or rule step and choose Add a review agent, save the blueprint, and try again.'],
   INVALID_STUDIO_RECONCILIATION: [422, 'Describe what you checked in Copilot Studio in one line of up to 500 characters, and record that no draft was found.'],
