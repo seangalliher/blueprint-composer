@@ -1303,11 +1303,11 @@ try {
     await button('Back to West Advisory').press('Enter')
     await expect(page.getByText('Checking the current company design…')).toBeVisible()
     await nav('Home')
-    await expect(page.getByRole('heading',{name:'Your companies'})).toBeVisible()
+    await expect(page.locator('.home-welcome').getByRole('heading',{name:'Home',exact:true})).toBeVisible()
   } finally {finishLate()}
   await receivedLate
   await page.waitForLoadState('networkidle')
-  await expect(page.getByRole('heading',{name:'Your companies'})).toBeVisible()
+  await expect(page.locator('.home-welcome').getByRole('heading',{name:'Home',exact:true})).toBeVisible()
   await expect(cycle).toHaveCount(0)
   await page.goBack()
   await expect(operate).toBeFocused()

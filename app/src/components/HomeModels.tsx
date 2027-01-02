@@ -32,7 +32,9 @@ export function HomeModels({entries,query,search,list,setList,open}:{
       <button className="studio-company" onClick={()=>open(c.id)}>
         <Building2/><span><strong>{title}</strong>
           <small>{c.entity || 'Local model'} · {processes.length===1?'1 process':processes.length+' processes'}</small>
-          {!!parents.length && <small>Owned by {parents.map(p=>names.get(p.owner)+' ('+p.basisPoints/100+'%)').join(', ')}</small>}
+          {!!parents.length && <small className={parents.length===1 && parents[0].basisPoints===10000?'home-wholly-owned':undefined}>
+            Owned by {parents.map(p=>names.get(p.owner)+' ('+p.basisPoints/100+'%)').join(', ')}
+          </small>}
           {!!groups.length && <small>Groups · {groups.join(', ')}</small>}
         </span><ArrowRight/>
       </button>

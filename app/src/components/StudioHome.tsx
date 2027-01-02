@@ -1,4 +1,4 @@
-import { ArrowUp, Settings, ChartNoAxesCombined, PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Workflow, Target, Users, Box, RefreshCw, ChevronRight, Building2, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { ArrowUp, Settings, ChartNoAxesCombined, PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Workflow, Target, Users, Box, RefreshCw, ChevronRight, Building2, ArrowRight, BookOpen, Boxes, Compass, Layers, Network } from 'lucide-react'
 import { HomeModels } from './HomeModels'
 import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
@@ -194,16 +194,13 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
   if(sample) return <section className="studio-home"><h1>Northwind</h1><p>Explore the sample organization without changing your companies.</p>
     <button onClick={visit}>Start guided tour</button><button onClick={()=>go('Company model')}>Explore company model</button></section>
   const browse=<button onClick={()=>go('Blueprint library')}><Boxes/>All library designs</button>
-  const newWork=<section>
-    <div className="pf-between"><h2>Start with a process</h2>
-      <button className="pf-link" onClick={()=>go('Portfolio')}>Review process portfolio <ArrowRight/></button>
-    </div>
-    <div className="studio-paths">
-      <div><FileText/><p>Turn your own procedure into an editable process.</p>{guide}</div>
-      <div><BookOpen/><p>Find a Dynamics 365 process by business area.</p><button onClick={()=>go('Business Process Catalog')}>Browse catalog <ArrowRight/></button></div>
-      <div><Boxes/><p>Choose a company blueprint or adapt a shared process.</p><button onClick={()=>go('Blueprint library')}>Explore blueprints <ArrowRight/></button></div>
-    </div>
-  </section>
+  const newWork=<div className="home-other" role="group" aria-label="More ways to start">
+    <button className="pf-link" onClick={()=>go('Portfolio')}>Review process portfolio <ArrowRight/></button>
+    {guide}
+    <button className="pf-link" onClick={()=>go('Business Process Catalog')}><BookOpen/>Browse catalog</button>
+    <button className="pf-link" onClick={()=>go('Blueprint library')}><Boxes/>Explore blueprints</button>
+    <button className="pf-link" onClick={visit}><Compass/>Take a guided tour</button>
+  </div>
   if (!company && !library) {
     const scope=homeScope, groups=homeGroups
     const query=homeQuery.trim().toLowerCase()
@@ -233,10 +230,10 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
       {design && <button className="pf-primary" onClick={()=>open(process,'Blueprint')}>Resume blueprint <ArrowRight/></button>}
     </>
     const found=entries.filter(e=>e.match || e.hits.length)
-    const actions=<div className="pf-actions">{tools('create')}<button onClick={visit}><Compass/>Take a guided tour</button></div>
-    return <div className="studio-home">
+    const actions=<div className="pf-actions">{tools('create')}</div>
+    return <div className="studio-home" data-returning={companies.length>0}>
     {companies.length>0 ? <header className="home-welcome">
-      <h1>Your companies</h1>
+      <h1>Home</h1>
       <HomeScope scope={scope} groups={groups} companies={companies} chooseScope={(key,next)=>{findCompany('');chooseScope(key,next)}}/>
       {actions}
     </header> :
@@ -244,10 +241,9 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
     {companies.length>0 && <section className="home-finder">
       {!query && (model || process) && <div className="home-shortcuts">
         <div className="home-recent">
-          <History/>
-          {model && <div><small>Continue working · Company model</small><strong>{model.title}</strong>
-            <span>{model.c.entity || 'Local model'}</span></div>}
-          {!model && last && process && <div><small>Last viewed · {last.title} / {process.businessArea}</small>
+          {model && <div><small><History/>Continue working</small><strong>{model.title}</strong>
+            <span>Company model{model.c.entity && ' · '+model.c.entity}</span></div>}
+          {!model && last && process && <div><small><History/>Last viewed · {last.title} / {process.businessArea}</small>
             <strong>{process.name}</strong><span>{process.ownerRole}{design && ' · Blueprint v'+design.version}</span>
           </div>}
           <div className="pf-actions">

@@ -9,16 +9,16 @@
 .pf .home-model-bar [role=group] button:not(.modal *) { min-height:36px; padding:5px 10px }
 .pf .home-model-bar [role=group] [aria-pressed=false] { background:transparent; border-color:transparent }
 .home-model-board {
-  display:grid; gap:1.25rem; min-width:0; padding:1.25rem; border:1px solid var(--pbc-border); border-radius:15px;
-  background:radial-gradient(var(--pbc-border) 1px,transparent 1px) center/16px 16px var(--pbc-bg-elevated)
+  display:grid; gap:1.25rem; min-width:0; padding:20px 3%; border:1px solid var(--pbc-model-line); border-radius:16px;
+  background:radial-gradient(var(--pbc-model-dot) .8px,transparent 1px) 0 0/16px 16px var(--pbc-model-board)
 }
 .home-model-board[data-list=true] { background:none; gap:.4rem; border:0; padding:0 }
 .home-family,.home-children,.home-unlinked { min-width:0; display:grid; gap:.75rem }
 .home-unlinked { grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)) }
-.home-family>.home-entry { justify-self:center; width:min(100%,20rem) }
-.pf .home-family>.home-entry button.studio-company:not(.modal *) { background:var(--pbc-accent-soft); border-color:var(--pbc-accent) }
+.home-family>.home-entry { justify-self:center; width:min(100%,320px) }
+.pf .home-family>.home-entry button.studio-company:not(.modal *) { background:var(--pbc-model-root); border-color:var(--pbc-model-edge); color:var(--pbc-model-ink) }
 .pf .home-models .home-entry button.studio-company:not(.modal *) {
-  width:100%; padding:12px 14px; gap:.7rem; line-height:1.32; border-radius:12px
+  width:100%; padding:12px 14px; gap:12px; line-height:1.32; border-radius:10px; font-size:15px
 }
 .pf .home-models .home-entry button.studio-company:is(:hover,:focus-visible) { border-color:var(--pbc-link); background:var(--pbc-surface-soft) }
 .pf .home-models button.studio-company svg:first-child {
@@ -27,8 +27,12 @@
 .home-family[data-shallow=false]>.home-entry { justify-self:start }
 .home-family[data-shallow=false] .home-children { border-inline-start:1px solid var(--pbc-border-strong); gap:.5rem }
 @container (min-width: 46rem) {
+  /* The connecting lines already identify the parent. Keep its name for screen readers. */
+  .home-family[data-shallow=true] .home-wholly-owned {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)
+  }
   .home-family[data-shallow=true] { gap:2.25rem }
-  .home-family[data-shallow=true] .home-children>.home-entry:only-child { justify-self:center; width:min(100%,20rem) }
+  .home-family[data-shallow=true] .home-children>.home-entry:only-child { justify-self:center; width:min(100%,320px) }
   .home-family[data-shallow=true] .home-entry { position:relative }
   .home-family[data-shallow=true]>.home-entry::after,
   .home-family[data-shallow=true] .home-children>.home-entry::before {
@@ -56,3 +60,44 @@
 .home-shortcuts .pf-between { flex-wrap:wrap; overflow-wrap:anywhere }
 .pf .studio-home .home-welcome .pf-actions { margin:0 }
 .studio-home .home-welcome .home-scope { margin-inline-start:auto }
+
+.pf .studio-home[data-returning=true] {
+  max-width:1260px; font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; gap:16px
+}
+.pf .studio-home[data-returning=true] :is(h1,h2) {
+  margin:0; font:600 24px/1.2 "Segoe UI Variable Display","Segoe UI",sans-serif; letter-spacing:-.04em
+}
+.pf .studio-home[data-returning=true] h1 { font-size:33px }
+.pf .studio-home[data-returning=true] .home-finder { gap:22px }
+.pf .home-shortcuts .home-recent {
+  position:relative; isolation:isolate; overflow:hidden; border:0; border-radius:16px; padding:20px 28px;
+  color:var(--pbc-resume-ink); background:linear-gradient(115deg,var(--pbc-resume-start),var(--pbc-resume-end))
+}
+.home-shortcuts .home-recent::before {
+  content:""; position:absolute; inset:-140% -2% -170% 53%; pointer-events:none; z-index:-1;
+  background:repeating-linear-gradient(90deg,var(--pbc-resume-line) 0 1px,transparent 1px 32px),
+    repeating-linear-gradient(0deg,var(--pbc-resume-line) 0 1px,transparent 1px 32px);
+  transform:rotate(30deg) skew(-29deg); mask-image:linear-gradient(90deg,transparent,var(--pbc-resume-ink))
+}
+.pf .home-shortcuts .home-recent>div:first-child { gap:3px }
+.pf .home-shortcuts .home-recent small {
+  display:flex; align-items:center; gap:8px; color:var(--pbc-resume-label);
+  text-transform:uppercase; font-size:11px; letter-spacing:.09em; font-weight:600
+}
+.pf .home-shortcuts .home-recent strong { font-size:24px; font-weight:600; letter-spacing:-.035em }
+.pf .home-shortcuts .home-recent span,.pf .home-shortcuts .home-recent button.pf-link:not(.modal *) { color:inherit }
+.pf .home-shortcuts .home-recent button.pf-link:hover:not(.modal *) { background:var(--pbc-resume-start) }
+.pf .home-shortcuts .home-recent button.pf-primary:not(.modal *) {
+  color:var(--pbc-resume-start); background:var(--pbc-resume-ink); border-color:transparent
+}
+.pf .home-shortcuts .home-recent button.pf-primary:hover:not(.modal *) { background:var(--pbc-resume-label) }
+.pf .studio-home .home-other { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
+.pf .studio-home .home-other button:not(.modal *) { background:transparent; color:var(--pbc-link); border:0; padding:6px; font-size:14px }
+.pf .studio-home .home-other button:hover:not(.modal *) { text-decoration:underline }
+@media(max-width:650px) {
+  .pf .home-shortcuts .home-recent { padding:16px }
+  .pf .studio-home[data-returning=true] .home-welcome .home-scope { margin-inline-start:0; order:3; width:100% }
+  .pf .home-welcome .home-scope label { font-size:13px; flex:1 1 205px; gap:6px }
+  .pf .home-welcome .home-scope select { flex:1; padding-inline:6px; font-size:13px }
+  .pf .home-welcome .home-scope button:not(.modal *) { padding-inline:6px; font-size:13px }
+}
