@@ -7,7 +7,7 @@ import type { financeVault } from './finance-vault.js'
 import type { DeviceCodeRequest, PublicClientApplication } from '@azure/msal-node'
 import { invoiceKeys, directReceipt, type DirectReceipt, registration, type Registration, type ErpResult } from '../src/domain/erp-mcp.js'
 import { ledgerScope, type LedgerScope } from '../src/domain/ledger-check.js'
-import { creationScope, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
+import { creationScope, type Attempt, type CreationScope, type LedgerInspection } from '../src/domain/finance-creation.js'
 import { UnconfirmedCreation, PrerequisiteFailure, FinanceReadTimeout, FinanceUnavailable, checkInvoiceCollisions, reviewInvoiceRecords, readPrerequisites, readVisibility, compareFinance, inspectCreation, inspectLedger } from './erp-read.js'
 
 const scope = ledgerScope.refine(s=>s.preflight || s.afterSetup)
@@ -21,6 +21,7 @@ type Creation={
     save:Creation['save']
     enabled:Creation['enabled']
     inspect?:typeof inspectLedger
+    inspected?:(scope:CreationScope,target:Registration,observation:LedgerInspection)=>void
   }
   inspect?:typeof inspectCreation
 }
@@ -226,8 +227,12 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
           end(job)
           return {state:'reconciled',entity:selection.entity,ledger}
         }
+        const finding='ledgerFinding' in checked ? checked.ledgerFinding : undefined
+        if(cmd.action==='inspectLedger' && finding && prior?.state!=='confirmed' && isDeepStrictEqual(before,prior)){
+          creation.ledger?.inspected?.(selection,job.target,{finding,checkedAt:new Date().toISOString()})
+        }
         const plan={ledger,record:checked.record,matches:checked.matches,blockers:[...checked.blockers],attempt:prior,
-          ...(ledger && 'blankLedger' in checked && checked.blankLedger ? {blankLedger:true} : {})}
+          ...(ledger && finding==='blank' ? {blankLedger:true} : {})}
         if(prior)plan.blockers.push(prior.state==='confirmed'?'Submission already confirmed. No repeat submission.':
           prior.state==='acknowledged'?'Could not verify the acknowledged submission for this revision. No repeat submission.':
           'No saved acknowledgement. A matching record alone cannot establish who created it. No repeat submission.')

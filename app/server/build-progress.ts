@@ -6,7 +6,7 @@ import { creationScope } from '../src/domain/finance-creation.js'
 import { ledgerSelection } from '../src/domain/ledger-check.js'
 import type { BlueprintStore } from './store.js'
 
-export function buildProgress(view:CompanyView,store:Pick<BlueprintStore,'creationAttempt'|'latestDirectFinance'>,
+export function buildProgress(view:CompanyView,store:Pick<BlueprintStore,'creationAttempt'|'latestDirectFinance'|'lastLedgerInspection'>,
   load:()=>Registration):BuildProgress|undefined{
   const revision=view.history[0]
   const core=revision?.draft.core
@@ -34,6 +34,8 @@ export function buildProgress(view:CompanyView,store:Pick<BlueprintStore,'creati
     const last=current && store.latestDirectFinance(current,target)
     const after=[company,ledger].every(item=>!item || (last && Date.parse(last.checkedAt)>Date.parse(item.reconciledAt??item.started)))
     const check=last && after ? {checkedAt:last.checkedAt,comparison:last.comparison} : undefined
-    return {status:'ready',company,ledger,check}
+    const inspection=current && company?.current && company.state==='confirmed' && ledger?.state!=='confirmed'
+      ? store.lastLedgerInspection(scope,target) : undefined
+    return {status:'ready',company,ledger,check,inspection}
   }catch{return {status:'unavailable'}}
 }

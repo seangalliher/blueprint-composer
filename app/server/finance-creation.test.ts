@@ -362,6 +362,56 @@ it('binds the sandbox permit and keeps the reservation across restart and revisi
   }finally{store.close();rmSync(dir,{recursive:true,force:true})}
 })
 
+it('reopens the last incomplete ledger inspection only for this exact model, mapping and attempt',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'ledger-observation-'))
+  let store=new BlueprintStore(dir,[])
+  try{
+    const {id}=store.startFinanceCompany({name:'North',entity:'NW02',owner:'Owner',country:'US',currency:'USD',
+      ledger:'Shared',calendar:'Fiscal',paths:['Record to report'],version:1,id:'core-finance'})
+    const first=store.companyDesign(id)
+    const base=first.history[0].draft
+    const draft={...base,core:{...base.core,environmentId:target.environment,profile}}
+    const view=store.saveCompanyDesign({company:id,reviewed:false,draft,previous:1,fingerprint:first.fingerprint})
+    const selected=ledgerSelection(view,true)!
+    const selection={...selected,afterSetup:true as const}
+    const started=new Date(Date.now()-5000).toISOString()
+    const observation={finding:'blank' as const,checkedAt:new Date().toISOString()}
+    const inspect=()=>store.recordLedgerInspection(selection,target,observation)
+    const progress=()=>buildProgress(store.companyDesign(id),store,()=>target)!
+    expect(inspect).toThrow()
+    for(const state of ['pending','acknowledged','confirmed'] as const)
+      store.saveCreationAttempt({selection,host:target.host,tenant:target.tenantId,started,state})
+    inspect()
+    store.close()
+    store=new BlueprintStore(dir,[])
+    expect(progress().inspection).toEqual(observation)
+    expect(buildMessage(progress())).toContain('empty')
+    expect(progress().ledger).toBeUndefined()
+    expect(progress().check).toBeUndefined()
+    expect(JSON.stringify(progress())).not.toContain(target.clientId)
+    for(const delta of [{tenantId:randomUUID()},{clientId:randomUUID()},{companyId:'XYZ'},{environment:randomUUID()},{host:'other.operations.dynamics.com'}])
+      expect(buildProgress(view,store,()=>({...target,...delta}))?.inspection).toBeUndefined()
+    expect(buildProgress({...view,fingerprint:'e'.repeat(64)},store,()=>target)?.inspection).toBeUndefined()
+    expect(()=>store.recordLedgerInspection({...selection,entity:'NW03'},target,observation)).toThrow()
+    expect(()=>store.recordLedgerInspection(selection,target,{...observation,secret:'not allowed'})).toThrow()
+    store.recordLedgerInspection(selection,target,{...observation,finding:'same'})
+    expect(progress().inspection?.finding).toBe('same')
+    expect(progress().ledger).toBeUndefined()
+    expect(progress().check).toBeUndefined()
+    const pending={selection,host:target.host,tenant:target.tenantId,started,state:'pending' as const}
+    store.saveCreationAttempt(pending,true)
+    expect(progress().inspection).toBeUndefined()
+    store.saveCreationAttempt({...pending,state:'uncertain'},true)
+    inspect()
+    expect(progress().inspection).toEqual(observation)
+    expect(buildMessage(progress())).toContain('Reconcile')
+    expect(progress().ledger?.state).toBe('uncertain')
+    store.saveCompanyDesign({company:id,reviewed:false,draft,previous:2,fingerprint:view.fingerprint})
+    expect(progress().inspection).toBeUndefined()
+    expect(inspect).toThrow()
+  }finally{store.close();rmSync(dir,{recursive:true,force:true})}
+})
+
 it('pins a company invoice check to the adopted starter and current matching Finance observation',async()=>{
   const dir=mkdtempSync(join(tmpdir(),'invoice-binding-'))
   const store=new BlueprintStore(dir,[])

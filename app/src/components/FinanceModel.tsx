@@ -2,9 +2,10 @@ import { FinanceBuildScope } from './FinanceBuildScope'
 import { InvoiceHistory } from './InvoiceHistory'
 import { SequenceReview } from './SequenceReview'
 import { StructureReview } from './StructureReview'
-import { buildMessage,stepStatus } from '../domain/build-progress'
+import { buildMessage,ledgerFinding,stepStatus } from '../domain/build-progress'
 import { comparisons } from '../domain/ledger-check'
-import { ErpCheck } from './ErpCheck'
+import { ledgerRecord } from '../domain/finance-creation'
+import { ErpCheck, ProposedLedger } from './ErpCheck'
 import type { CompanyView, Proposal } from '../domain/company-design'
 import { compareSetup, scopedObservation, emptyFoundation, type Setting } from '../domain/core-foundation'
 import { profileFields } from '../domain/entity-intent'
@@ -28,8 +29,11 @@ export function FinanceModel({revision,entity,open,view,refreshBuild}:{refreshBu
     </div>
     {core.mode==='New company' && <FinanceBuildScope paths={d.financeAreas??[]} values={d}/>}
     {progress && <section className="finance-build" aria-label="Build history">
-      <h3>Build history</h3>
+      <h3 tabIndex={-1}>Build history</h3>
+      {progress.inspection && <small>Finance inspection · Revision {revision.version} · <time dateTime={progress.inspection.checkedAt}>
+        {new Date(progress.inspection.checkedAt).toLocaleString()}</time>{progress.ledger && ' · '+ledgerFinding(progress.inspection)}</small>}
       <p>{buildMessage(progress)}</p>
+      {progress.inspection && <div className="finance-approval saved-settings"><ProposedLedger record={ledgerRecord(d)}/></div>}
       {view && revision.fingerprint!==view.fingerprint && <div>
         <p>Company dependencies changed. Review the processes and save a local draft before comparing Finance again.</p>
         <button type="button" onClick={()=>open('review')}>Review changed dependencies</button>

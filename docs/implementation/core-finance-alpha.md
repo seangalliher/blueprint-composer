@@ -101,6 +101,8 @@ A sandbox diagnostic initially found no ledger. After opening the form, a separa
 
 Successful lookup, selection, save and independent confirmation are covered by simulation. Live verification remains open under #168.
 
+When the legal entity is confirmed and the ledger is still unconfirmed, Composer saves the latest inspection finding and time in the local workspace. Reopen the company before adding processes to see the finding on **Record to report** in either Building or List. **Review ledger** opens the saved history without contacting Finance. A change to the design, dependencies, sandbox mapping or submission state hides the earlier finding. Only a fresh inspection can evaluate the current ledger. A saved finding cannot authorize a change or verify deployment.
+
 ## Reopen and reconcile
 
 Build history in the company model reads local evidence only. Refresh local history after an interruption. A confirmed step reflects a positive save acknowledgement and a matching readback at setup. Pending, uncertain and acknowledged-only submissions need reconciliation. Do not repeat a write. Earlier revisions and changed dependencies are labeled historical. If the configured target cannot be established, no receipt is displayed as current.

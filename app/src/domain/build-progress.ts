@@ -1,4 +1,4 @@
-import type { Attempt } from './finance-creation.js'
+import type { Attempt, LedgerInspection } from './finance-creation.js'
 import type { DirectReceipt } from './erp-mcp.js'
 
 export type BuildStep = {
@@ -12,7 +12,17 @@ export type BuildProgress = {
   status:'incomplete'|'mapping'|'unavailable'|'ready'
   company?:BuildStep
   ledger?:BuildStep
+  inspection?:LedgerInspection
   check?:Pick<DirectReceipt,'comparison'|'checkedAt'>
+}
+
+export function ledgerFinding({finding}:LedgerInspection){
+  return {
+    blank:'All four ledger settings were empty',
+    different:'Ledger settings differed from the design',
+    same:'Ledger settings matched without a confirmed submission',
+    unseen:'No ledger was visible to the reviewer',
+  }[finding]
 }
 
 export function buildMessage(progress:BuildProgress){
@@ -26,6 +36,7 @@ export function buildMessage(progress:BuildProgress){
     return 'Finance acknowledged the ledger. Choose Inspect initial ledger to verify it without resubmitting.'
   if([company,ledger].some(step=>step && step.state!=='confirmed'))
     return 'Reconcile the previous submission in Finance. Another submission is blocked.'
+  if(progress.inspection)return ledgerFinding(progress.inspection)+'. Review the initial ledger with your Finance owner.'
   if(check && Object.values(check.comparison).includes(false))
     return 'The last comparison found differences. Review the affected settings before continuing.'
   if([company,ledger].some(step=>step && !step.current))

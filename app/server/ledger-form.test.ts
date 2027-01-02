@@ -3,7 +3,7 @@ import { it,expect } from 'vitest'
 import { companyRecord,type Attempt } from '../src/domain/finance-creation.js'
 import { erpSession } from './erp-mcp.js'
 import { inspectLedger } from './erp-read.js'
-import { ledgerRecord } from './ledger-form.js'
+import { ledgerRecord } from '../src/domain/finance-creation.js'
 
 const profile={legalName:'North',language:'en-us',timeZone:'Test',localization:'USA',
   description:'Office',street:'Example',city:'Denver',region:'CO',postalCode:'80202',addressCountry:'USA',purpose:'Office'}
@@ -103,10 +103,12 @@ function fixture(mode:string){
     }
     throw Error()
   }
+  const inspections:unknown[]=[]
   const run=erpSession(()=>scope,()=>target,async()=>account,undefined,undefined,{latest:()=>undefined,save:()=>{throw Error()}},undefined,{
     profile:()=>profile,enabled:()=>false,save:()=>{throw Error()},
     previous:()=>mode==='no receipt'?undefined:{state:'confirmed',host:target.host,tenant:target.tenantId,selection:scope,started:new Date().toISOString()},
     ledger:{previous:()=>current,save:value=>{current=value},enabled:()=>true,
+      inspected:(s,t,observation)=>{expect(s).toEqual(scope);expect(t).toEqual(target);inspections.push(observation)},
       inspect:(t,s,p,token,signal,valid)=>inspectLedger(t,s,p,token,signal,valid,send)},
   })
   async function review(){
@@ -118,7 +120,7 @@ function fixture(mode:string){
     if(who.state!=='confirm')throw Error()
     return run({action:'inspectLedger',id:session.id,confirmation:who.confirmation})
   }
-  return {run,review,lookups:()=>lookups,stats:()=>({opened,picked,saves,state:current?.state})}
+  return {run,review,inspections,lookups:()=>lookups,stats:()=>({opened,picked,saves,state:current?.state})}
 }
 it.each(['existing','conflict','missing tool','boolean','no receipt'])('keeps existing or ineligible ledgers untouched · %s',async mode=>{
   const f=fixture(mode)
@@ -152,6 +154,7 @@ it('identifies four empty settings without offering to edit an existing ledger',
   const f=fixture('blank')
   const result=await f.review()
   if(result.state!=='planned')throw Error()
+  expect(f.inspections).toEqual([{finding:'blank',checkedAt:expect.any(String)}])
   expect(result.plan).toMatchObject({matches:false,blankLedger:true})
   expect(result.plan.blockers.join(' ')).toContain('four settings are empty')
   expect(result.approval).toBeUndefined()

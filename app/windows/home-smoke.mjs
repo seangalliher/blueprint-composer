@@ -399,6 +399,7 @@ try {
         ...(requests.includes('ledger')?{ledger:step}:{}),
         ...(requests.includes('ledger')?{check:{checkedAt:new Date().toISOString(),
           comparison:{ledger:false,country:true,currency:true,calendar:true}}}:{})}
+      if(emptyLedger)data.buildProgress.inspection={finding:'blank',checkedAt:step.started}
       if(recovery){
         delete data.buildProgress.check
         data.buildProgress.ledger=requests.slice(10).includes('inspectLedger')
@@ -481,7 +482,7 @@ try {
     await button('Inspect initial ledger').press('Enter')
     await expect(ledgerReview.getByRole('heading',{name:'Ledger setup is incomplete'})).toBeVisible()
     const reviewContext=page.getByRole('region',{name:'Selected design'})
-    await expect(reviewContext.getByRole('heading',{name:'Planned business areas'})).toBeVisible()
+    await expect(reviewContext.getByRole('heading',{name:'Record to report needs review'})).toBeVisible()
     await expect(reviewContext.getByRole('listitem')).toHaveText(['Record to report','Source to pay'])
     await expect(reviewContext.getByRole('button',{name:'Start with a procedure'})).toHaveCount(0)
     await expect(ledgerReview).toContainText('All four settings are empty')
@@ -490,8 +491,33 @@ try {
     await expect(initialize).toHaveCount(0)
     await shot('Ledger-empty-simulated')
     await button('Close review').press('Enter')
+    await expect(history).toContainText('All four ledger settings were empty')
+    await nav('Home')
+    await page.locator('.studio-company').filter({hasText:'Summit Components'}).click()
+    await expect(reviewContext.getByRole('heading',{name:'Ledger setup is incomplete'})).toBeVisible()
+    await expect(reviewContext).toContainText('Finance inspection · Revision 2')
+    const ledgerWarning=saved.getByRole('button',{name:/Record to report.*Ledger review/})
+    await expect(ledgerWarning).toBeVisible()
+    if(process.argv.includes('--require-3d')){
+      await expect(saved.locator('.finance-plot')).toHaveAttribute('data-preview','building',{timeout:15000})
+      await shot('Ledger-incomplete-model')
+      await button('Show list').click()
+      await expect(ledgerWarning).toBeVisible()
+      await button('Show building').click()
+    }
+    await button('Review ledger').press('Enter')
+    await expect(history.getByRole('heading',{name:'Build history'})).toBeFocused()
+    await expect(history.getByText('Proposed ledger settings')).toBeVisible()
+    await expect(history.locator('dd')).toHaveCount(4)
+    await expect(setup.locator('details.ledger-check[open]')).toHaveCount(0)
+    await expect(history).toContainText('All four ledger settings were empty')
+    await expect(initialize).toHaveCount(0)
+    await shot('Ledger-incomplete-review')
     expect(requests.splice(5)).toEqual(['prepare','connect','status','inspectLedger'])
     emptyLedger=false
+    await button('Refresh local history').click()
+    await expect(history).not.toContainText('All four ledger settings were empty')
+    await setup.getByText(/Finance setup and comparison for SC01/).click()
     await button('Review Finance connection').click()
     await button('Sign in to Finance').click()
     await button('Inspect initial ledger').click()
