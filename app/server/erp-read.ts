@@ -48,6 +48,26 @@ export class PrerequisiteFailure extends Error {
 const citation=z.strictObject({Url:z.string().min(1).max(16384),Label:z.string().min(1).max(1024)})
 const rowSet=z.strictObject({Value:z.array(z.unknown()).max(1)})
 const preflightRows=rowSet.extend({DeepLinks:z.array(citation).max(1).optional()})
+// A query can report an empty set with advice to recheck the context.
+// Never treat this as proof of absence. Discard the text and session metadata.
+const queryReply=z.strictObject({
+  Result:preflightRows,
+  Success:z.literal(true).optional(),
+  SessionId:z.guid().optional(),
+  Guidance:z.string().max(1024).startsWith('An empty result does not prove that the requested record is absent.').optional(),
+}).refine(reply=>!reply.Guidance || (!!reply.SessionId && reply.Result.Value.length===0))
+function queryRows(raw:unknown,preflight:boolean){
+  const reply=queryReply.parse(raw)
+  if(!preflight && !reply.SessionId && reply.Result.DeepLinks!==undefined)throw Error()
+  // Finance appends a record identifier to projected fields in a session.
+  // Only discard that one known metadata field. Callers still check every key.
+  return reply.Result.Value.map(row=>{
+    if(!reply.SessionId || !row || typeof row!=='object' || Array.isArray(row) || !Object.hasOwn(row,'RecId'))return row
+    const {RecId,...fields}=row as Record<string,unknown>
+    z.int().positive().parse(RecId)
+    return fields
+  })
+}
 const tool = 'data_find_entities_sql'
 const version = '2025-06-18'
 const stringArgument = z.object({ type: z.literal('string') })
@@ -138,13 +158,10 @@ async function openConnection(target: Registration, token:string, signal:AbortSi
     mark?.('checking the tool response')
     const reply=z.object({isError:z.literal(false).optional(),content:z.tuple([z.object({type:z.literal('text'),text:z.string()})])}).parse(result)
     mark?.('checking the result format')
-    const data=z.strictObject({
-      Result:purpose==='prerequisites'?preflightRows:rowSet,
-      Success:z.literal(true).optional(),
-    }).parse(JSON.parse(reply.content[0].text))
+    const rows=queryRows(JSON.parse(reply.content[0].text),purpose==='prerequisites')
     deadline.throwIfAborted()
     mark?.('validating the returned key')
-    return data.Result.Value
+    return rows
   }
   return {read,list,rpc,deadline,next:()=>next++}
 }

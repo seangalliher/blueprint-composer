@@ -2474,7 +2474,11 @@ Supply an existing accessible company ID for the query context.
 3. Verify the returned account. Choose Check to query LegalEntities for
    that one code. Finance can log the request. No results are saved by Composer.
 4. Treat a visible code as a conflict. An empty result proves neither availability
-   nor permission to provision. Unsupported tools or response formats stop the check.
+   nor permission to provision. Confirm the lookup context and access using a
+   known company before acting on an empty result. Finance may include a session
+   identifier, internal record ID, links or empty-result guidance. Composer
+   discards this metadata and checks the exact requested keys. Unsupported
+   tools or response formats stop the check.
 
 After setup, a saved Core Finance design with a complete proposed entity profile
 and current dependencies also offers **Finance setup and comparison** in the company
