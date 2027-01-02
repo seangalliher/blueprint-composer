@@ -640,6 +640,39 @@ export function Portfolio() {
     event.preventDefault()
     if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'})}
   }
+  const settingsPage=['Settings','Connections','Diagnostics'].includes(page)
+  const inDesk=!!destination && !!view.libraryOrigin && (page==='Blueprint library' || settingsPage)
+  const settings=settingsPage && <>
+          <div className="settings-heading"><div role="group" aria-label="Settings sections" className="settings-sections">
+            {(['Settings','Connections','Diagnostics'] as const).map(section=>
+              <button key={section} type="button" aria-pressed={page===section} onClick={()=>{if(page!==section)go({page:section,libraryOrigin:view.libraryOrigin})}}>
+                {section==='Settings'?'Appearance':section}
+              </button>)}
+          </div><InstalledVersion/></div>
+          {page === 'Settings' && <><Appearance/>
+            <article><details>
+              <summary>About Company Composer</summary>
+              <p>Design a company, map its processes and adapt shared blueprints in one workspace.</p>
+              <p><a href="https://companycomposer.com/" target="_blank" rel="noreferrer">Company Composer ↗</a>
+                {' · '}<a href="https://composerblueprints.com/#explorer" target="_blank" rel="noreferrer">Composer Blueprints ↗</a></p>
+              <p>Previously Blueprint Composer and Process Blueprint Composer. Your existing files still use the same workspace.</p>
+            </details></article></>}
+          {page === 'Connections' && <article><h2>Connections</h2>{sample ? <p>Connections are disabled in the sample organization.</p> : <Suspense fallback="Loading connections…"><Studio mode={data.mode} heading="h3"/></Suspense>}</article>}
+          {page==='Connections' && !sample && <FinanceMapping/>}
+          {page === 'Diagnostics' && <article><h2>Workspace diagnostics</h2>{sample ? <p>Exit the sample organization to check your setup.</p> : <Suspense fallback="Checking setup…"><Setup refreshToken={refresh}/></Suspense>}</article>}
+  </>
+  const libraryContent=page==='Blueprint library' && <>
+            {destination && view.libraryOrigin?.company===destination.id &&
+              <button className="pf-link" onClick={()=>returnToCompany(destination.id)}><ArrowLeft/>Back to {companyLabel(destination)}</button>}
+            {!sample && <button className="pf-library-add" onClick={()=>go({page:'Home',company:view.company==='shared'?'':view.company,homeLibrary:true,libraryOrigin:view.libraryOrigin})}>Add a shared process to a company</button>}<BlueprintLibrary visit={reviewShared} destination={{active:destination?destination.id:undefined,companies:directory.companies,refresh:()=>reload(x=>x+1),visit:company=>{reload(x=>x+1);go({page:'Home',company})}}} initialSummit={view.summitTour} initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
+            ? starterKeys.filter(key=>matches(['Industry company template',starters[key].label,starters[key].reference,starters[key].template,starters[key].process,'Source to pay invoice'].join(' '))).map(key=>
+              <button key={key} className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView(key)}>
+                <Building2/><span>{starters[key].label}<small>{starters[key].process} and invoice exception review</small></span>Preview template
+              </button>)
+            : matches('Company templates required optional shared processes') && <button className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView('templates')}>
+              <Building2/><span>Company templates<small>Group shared processes and tailor them for a company.</small></span>Browse
+            </button>} guide={guide} origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={savedShared}/>
+  </>
   return <div className="pf" data-compact-nav={compactNav}>
     {mapHome&&!collapsed&&<a className="pf-skip" href="#process-areas" onClick={jumpToSection}>Skip to processes</a>}
     <aside><div className="pf-brand"><svg aria-hidden="true" viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
@@ -772,7 +805,19 @@ export function Portfolio() {
           {page==='Home' && explain && <p role="status">{explain}</p>}
           {page==='Home' && view.returning && <p role="status">{error ?
             'Could not check the current design. Choose Refresh to try again.' : 'Checking the current company design…'}</p>}
-          {page==='Home' && !view.returning && (ready ? <StudioHome previewIndustry={showLibraryView} scope={homeScope} groups={homeGroups}
+          {(page==='Home' || inDesk) && !view.returning && (ready ? <StudioHome
+            panel={inDesk?<><div className="pf-between"><h2>{settingsPage?'Settings':'Blueprint Library'}</h2>
+              {settingsPage && <button onClick={()=>returnToCompany(view.company)}>Back to model</button>}</div>
+              {settingsPage?settings:libraryContent}</>:undefined}
+            outcomes={(p,b)=>{
+              const key=JSON.stringify({process:{id:p.id,version:p.version},blueprint:{id:b.id,version:b.version}})
+              return <article><small>Success measure</small><h2>{p.outcome.metric}</h2>
+                <p>{p.outcome.description}</p><p>Goal · {p.outcome.direction}. Open the scorecard to review baselines and evidence.</p>
+                <button onClick={()=>setScore(true)}>Open outcome scorecard</button>
+                <a href={workbench({process:{id:p.id,version:p.version},blueprint:{id:b.id,version:b.version},view:'decision-lab'})}>Estimate costs and value <ArrowRight/></a>
+                {score && <Suspense fallback="Opening scorecard…"><Scorecard process={p} blueprint={b} session={sessions[key]} onChange={s=>remember(old=>({...old,[key]:s}))} onClose={()=>setScore(false)}/></Suspense>}
+              </article>
+            }} previewIndustry={showLibraryView} scope={homeScope} groups={homeGroups}
             chooseScope={(scope,groups)=>{scopeTo(scope);if(groups)setGroups(groups)}} recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={view.company} library={view.homeLibrary} selection={view.homeProcess}
             layer={view.layer} stage={view.stage} simulate={compare}
@@ -798,11 +843,11 @@ export function Portfolio() {
                 trail(p).update({step,flow:false,lens:undefined})
                 open(p,'Blueprint',undefined,source)
               }}/>}
-            navigate={(company,homeLibrary=false,homeProcess='')=>{
+            navigate={(company,homeLibrary=false,homeProcess='',fromTree=false)=>{
               if(!view.company && !view.homeLibrary && company)chooseDirectory(undefined)
-              if(view.homeLibrary && company && !homeLibrary && !homeProcess) return returnToCompany(company)
+              if(view.homeLibrary && company && !homeLibrary && !homeProcess && !fromTree) return returnToCompany(company)
               go({page:'Home',company,homeLibrary,homeProcess,
-                libraryOrigin:homeLibrary && company===view.company?browseFromCompany():undefined})
+                libraryOrigin:homeLibrary && company===view.company?view.libraryOrigin??browseFromCompany():undefined})
             }}
             tools={(intent,focus)=><Companies key={[intent,focus?.id,view.company].join('/')} intent={intent} focus={focus}
               directory={directory} records={records} designs={blueprints} origins={data.origins} companyId={view.company}
@@ -811,14 +856,14 @@ export function Portfolio() {
               open={(p,company)=>go({page:'Home',company:company ?? view.company,homeProcess:p.id})}/>}
             guide={guide} visit={visitSample} go={page=>{
               if(page==='Company model') setModelSelection({term:'',processId:view.homeProcess})
-              go({page,libraryOrigin:page==='Blueprint library'?browseFromCompany():undefined})
+              go({page,libraryOrigin:page==='Blueprint library' || page==='Settings'?view.libraryOrigin??browseFromCompany():undefined})
             }} open={(p,tab,step,point)=>{
               if(step && tab==='Blueprint') trail(p).update({step,flow:false,lens:undefined})
               open(p,tab)
               if(!busy)rememberTrace(point)
             }} sample={sample}
             blocked={!!(error || recovery?.pending || localStorage.getItem('composer.activeCheck'))}/>: <p>Loading workspace…</p>)}
-          {!mapHome && page!=='Home' && <div className="pf-between"><h1 {...(page==='Blueprint library'?{id:'library-heading',tabIndex:-1}:{})}>{page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page==='Connections'||page==='Diagnostics' ? 'Settings' : page}</h1>
+          {!mapHome && !inDesk && page!=='Home' && <div className="pf-between"><h1 {...(page==='Blueprint library'?{id:'library-heading',tabIndex:-1}:{})}>{page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page==='Connections'||page==='Diagnostics' ? 'Settings' : page}</h1>
             {['Portfolio','Processes'].includes(page) && actions}</div>}
           {['Portfolio','Processes','Workflows','Agents','Insights'].includes(page) && <>
             {!mapHome && !welcome && totals}
@@ -877,17 +922,7 @@ export function Portfolio() {
           </>}
           {!sample && page==='Business Process Catalog' && <p>{destination ? 'Save a shared design, then review it for '+companyLabel(destination)+'.' : 'These designs are shared across the workspace. Open a process overview to customize it for a company.'}</p>}
           {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={reviewShared} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={savedShared}/>}
-          {page === 'Blueprint library' && <>
-            {destination && view.libraryOrigin?.company===destination.id &&
-              <button className="pf-link" onClick={()=>returnToCompany(destination.id)}><ArrowLeft/>Back to {companyLabel(destination)}</button>}
-            {!sample && <button className="pf-library-add" onClick={()=>go({page:'Home',company:view.company==='shared'?'':view.company,homeLibrary:true,libraryOrigin:view.libraryOrigin})}>Add a shared process to a company</button>}<BlueprintLibrary visit={reviewShared} destination={{active:destination?destination.id:undefined,companies:directory.companies,refresh:()=>reload(x=>x+1),visit:company=>{reload(x=>x+1);go({page:'Home',company})}}} initialSummit={view.summitTour} initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
-            ? starterKeys.filter(key=>matches(['Industry company template',starters[key].label,starters[key].reference,starters[key].template,starters[key].process,'Source to pay invoice'].join(' '))).map(key=>
-              <button key={key} className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView(key)}>
-                <Building2/><span>{starters[key].label}<small>{starters[key].process} and invoice exception review</small></span>Preview template
-              </button>)
-            : matches('Company templates required optional shared processes') && <button className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView('templates')}>
-              <Building2/><span>Company templates<small>Group shared processes and tailor them for a company.</small></span>Browse
-            </button>} guide={guide} origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={savedShared}/></>}
+          {!inDesk && libraryContent}
           {page === 'Company model' && !sample && ready && <div className="pf-actions">
             <button onClick={()=>go({page:'Home',company:destination?destination.id:'',homeProcess:destination && processes.some(p=>p.id===modelSelection.processId && companyOf(p)===destination.id)?modelSelection.processId:''})}>
               {destination?'Explore '+companyLabel(destination):'Choose a company to explore'} <ArrowRight/>
@@ -906,23 +941,7 @@ export function Portfolio() {
               preview(p.id)
               go({page:'Portfolio',company:sample?'':companyOf(p),area:p.businessArea,mode:'Map'},source)
             }}/>}
-          {['Settings','Connections','Diagnostics'].includes(page) && <div className="settings-heading"><div role="group" aria-label="Settings sections" className="settings-sections">
-            {(['Settings','Connections','Diagnostics'] as const).map(section=>
-              <button key={section} type="button" aria-pressed={page===section} onClick={()=>{if(page!==section)go({page:section})}}>
-                {section==='Settings'?'Appearance':section}
-              </button>)}
-          </div><InstalledVersion/></div>}
-          {page === 'Settings' && <><Appearance/>
-            <article><details>
-              <summary>About Company Composer</summary>
-              <p>Design a company, map its processes and adapt shared blueprints in one workspace.</p>
-              <p><a href="https://companycomposer.com/" target="_blank" rel="noreferrer">Company Composer ↗</a>
-                {' · '}<a href="https://composerblueprints.com/#explorer" target="_blank" rel="noreferrer">Composer Blueprints ↗</a></p>
-              <p>Previously Blueprint Composer and Process Blueprint Composer. Your existing files still use the same workspace.</p>
-            </details></article></>}
-          {page === 'Connections' && <article><h2>Connections</h2>{sample ? <p>Connections are disabled in the sample organization.</p> : <Suspense fallback="Loading connections…"><Studio mode={data.mode} heading="h3"/></Suspense>}</article>}
-          {page==='Connections' && !sample && <FinanceMapping/>}
-          {page === 'Diagnostics' && <article><h2>Workspace diagnostics</h2>{sample ? <p>Exit the sample organization to check your setup.</p> : <Suspense fallback="Checking setup…"><Setup refreshToken={refresh}/></Suspense>}</article>}
+          {!inDesk && settings}
           {page === 'Help & tours' && <article><h2>Explore Northwind</h2><p>Follow an invoice exception through a sample company. No sign-in required.</p><button className="pf-primary" onClick={visitSample}>Start tour</button>
             {!sample && <><h3>Tour Summit Pumps</h3><p>Trace a split delivery from the dock to Finance, make the review decision and try a different staffing plan. No connection or workspace changes required.</p>
               <button onClick={()=>go({page:'Blueprint library',summitTour:true})}>Start Summit Pumps tour</button>
