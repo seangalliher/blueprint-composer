@@ -21,6 +21,13 @@ For each changed screen, compare the working app on the left with the correspond
 
 For Operate, compare with Monitor in Review 10. In the isolated Summit Pumps example, label the workspace **Sample data**, show the affected room and explain the missed goal. Offer **Follow a case**. Real companies without evidence show **No results yet**, a neutral model and a next step appropriate to the actual state. Never infer a live measurement from a sample, a plan or a simulation.
 
+For a selected process with goal reviews, check that the room and the details
+title agree on the latest reported period. Each linked key result needs one
+comparable operator report for the same closed period on the current revision.
+Leave the room neutral for missing, conflicting or unconfirmed reviews.
+Keep older reports in date order so the owner can see a recovery or a setback.
+Verify the same verdict in the drawing when 3D is unavailable.
+
 ## Questions for reviewers
 
 - Can a functional owner find the company, process or object in the explorer, navigate by business area or object type and return to the same selection? Does the canvas remain central? Are the same tasks available by keyboard and without WebGL?

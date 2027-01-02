@@ -117,6 +117,13 @@
    keep the process and revision in view while the report scrolls. */
 .operate-company .operate-model { display:flex; flex-direction:column; min-width:0; overflow:auto }
 .operate-company .operate-model .company-cutaway { flex:1 }
+.operate-company .reviewed-room {
+  position:absolute; transform:translate(-50%,-100%); display:flex; align-items:center; gap:6px;
+  pointer-events:none; white-space:nowrap; font-size:14px; font-weight:600; padding:8px 12px;
+  background:var(--pbc-model-root); color:var(--pbc-model-ink); border-radius:10px; box-shadow:var(--pbc-shadow)
+}
+.operate-company .reviewed-room svg { width:16px; height:16px }
+.operate-company .reviewed-room[data-missed=true] { background:var(--pbc-operate-amber); color:var(--pbc-operate-ink) }
 .operate-company .operate-model .scene-window canvas:not([hidden]) { background:none }
 .operate-company .stage-canvas { background:var(--pbc-surface); padding:20px; overflow:auto; border-left:1px solid var(--pbc-border) }
 .operate-company .stage-canvas .canvas-results { margin:0; border:none }
@@ -132,6 +139,8 @@
 .operate-company .operate-model .company-cutaway[data-scene=model]>.pf-between { order:2; align-self:center; padding:4px; border-radius:11px; background:var(--pbc-surface) }
 .operate-company .operate-model .company-cutaway[data-scene=model]>.scene-guide { font-size:13px; margin-bottom:6px }
 .operate-company .operate-model[data-single=true] .company-cutaway[data-scene=model]>section { display:none }
+.operate-company .stage-canvas .op-rate { margin:12px 0 6px; flex-wrap:wrap }
+.operate-company .stage-canvas .canvas-results header p { color:var(--pbc-text-muted); margin:6px 0 }
 .operate-company .stage-canvas .review-target strong { display:block; margin-top:18px; color:var(--pbc-text) }
 .operate-company .stage-canvas .review-target p { margin:6px 0 }
 .operate-company .operate-model .company-cutaway .pf-between button:not(.modal *) { background:transparent; border:none }
