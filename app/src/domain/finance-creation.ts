@@ -31,6 +31,7 @@ export const attempt=z.strictObject({
 export type Attempt=z.infer<typeof attempt>
 export type EntityPreview={
   ledger?:boolean
+  blankLedger?:boolean
   record:Record<string,string>
   blockers:string[]
   matches:boolean

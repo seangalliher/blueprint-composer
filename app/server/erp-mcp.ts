@@ -226,11 +226,12 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
           end(job)
           return {state:'reconciled',entity:selection.entity,ledger}
         }
-        const plan={ledger,record:checked.record,matches:checked.matches,blockers:[...checked.blockers],attempt:prior}
+        const plan={ledger,record:checked.record,matches:checked.matches,blockers:[...checked.blockers],attempt:prior,
+          ...(ledger && 'blankLedger' in checked && checked.blankLedger ? {blankLedger:true} : {})}
         if(prior)plan.blockers.push(prior.state==='confirmed'?'Submission already confirmed. No repeat submission.':
           prior.state==='acknowledged'?'Could not verify the acknowledged submission for this revision. No repeat submission.':
           'No saved acknowledgement. A matching record alone cannot establish who created it. No repeat submission.')
-        if(!plan.matches && !permitted())plan.blockers.push('A separate sandbox permission for this account, company and revision is required.')
+        if(!plan.matches && !(ledger && plan.blockers.length) && !permitted())plan.blockers.push('A separate sandbox permission for this account, company and revision is required.')
         if(cmd.action==='inspect' || cmd.action==='inspectLedger'){
           if(plan.matches || plan.blockers.length){
             end(job)

@@ -9,6 +9,7 @@ export function FinancePreview({paths,toggle,disabled,saved=false,children}:{chi
   const [view,setView]=useState<'loading'|'building'|'list'>('loading')
   const [positions,project]=useState<string[]>([])
   const [list,setList]=useState(false)
+  const miniature=saved && disabled
   const enabled=!list && view!=='list'
   useEffect(()=>{
     const node=canvas.current
@@ -30,6 +31,10 @@ export function FinancePreview({paths,toggle,disabled,saved=false,children}:{chi
     scene.current?.update(financePaths.map(p=>paths.includes(p)))
   },[paths,view])
   const selectable=(i:number)=>!disabled && i>=0 && (!saved || paths.includes(financePaths[i]))
+  if(miniature)return <div className="finance-miniature">
+    {enabled && <div className="finance-plot"><canvas ref={canvas} aria-hidden="true"/></div>}
+    <ul>{paths.map(path=><li key={path}>{path}</li>)}</ul>
+  </div>
   return <section className="finance-preview" aria-label="Company design preview">
     <div><strong aria-live="polite">{paths.length} of {financePaths.length} areas included</strong>
       {view!=='list' && <button type="button" onClick={()=>{setList(!list);setView('loading')}}>{list?'Show building':'Show list'}</button>}
