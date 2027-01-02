@@ -38,3 +38,28 @@ confirmation. Only the fixed five-key prerequisite reader is available through
 this test session. No creation, inspection, invoice checks or deployment.
 This diagnoses the reader. It cannot supply the installed release evidence
 required by AD-0124. Verify isolation and expiry with synthetic identities.
+
+## Development sandbox exception for #168 and #183
+
+The project owner approved a separate Windows development and testing
+exception for one privately designated sandbox. It covers Finance reads and
+changes in the desktop app. All other mappings retain one-use authentication.
+This exception supersedes the memory-only limit for this opt-in path alone.
+It leaves the isolated prerequisite runner and the Studio connector separate.
+
+- Pin the exact reviewed sandbox registration outside the workspace. Never
+  include tenant, host, environment, client, company or account identifiers
+  from the test in the repository. Do not enable the exception from an import,
+  browser request, environment discovery or ordinary workspace settings.
+- Use Microsoft Authentication Library for Node for device sign-in and silent
+  renewal. Protect cache contents for the current Windows user on this machine
+  with Windows DPAPI outside workspace backups. Never log credentials or raw
+  identity errors. Require the same account, tenant, client and resource.
+  Stop on a changed binding, ambiguous identity or invalid cache.
+- Sign out and forget clears local credentials, prevents late renewal from
+  restoring them and invalidates pending confirmations. It does not revoke
+  sessions at Microsoft or affect Studio.
+- Preserve target review, account review, the single-use action confirmation,
+  separate write permits, revision checks and durable recovery. A remembered
+  sign-in never authorizes a change. Verify in the installed app before claiming
+  live support.

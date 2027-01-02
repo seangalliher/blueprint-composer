@@ -12,6 +12,36 @@ const labels={
 const keys=Object.keys(labels) as (keyof typeof labels)[]
 const call=(input:object)=>requestJson<MappingState>('/api/finance/mapping',{method:'POST',body:JSON.stringify(input)})
 
+type Memory='unavailable'|'enabled'|'remembered'|'off'|'blocked'
+function RememberFinance(){
+  const [mode,setMode]=useState<Memory>()
+  const [busy,setBusy]=useState(false)
+  async function change(action:'enable'|'forget'){
+    setBusy(true)
+    try{
+      const result=await requestJson<{state:Memory}>('/api/finance/sign-in',{method:'POST',body:JSON.stringify({action})})
+      setMode(result.state)
+    }catch{setMode('blocked')}
+    finally{setBusy(false)}
+  }
+  useEffect(()=>{
+    let active=true
+    void requestJson<{state:Memory}>('/api/finance/sign-in',{method:'POST',body:JSON.stringify({action:'status'})})
+      .then(result=>{if(active)setMode(result.state)})
+      .catch(()=>{if(active)setMode('blocked')})
+    return ()=>{active=false}
+  },[])
+  if(!mode || mode==='unavailable')return null
+  return <div>
+    <h3>Development sandbox sign-in</h3>
+    <p role="status">{mode==='blocked'?'Could not check saved sign-in.':mode==='off'?'Composer won’t remember your Finance sign-in.':
+      mode==='remembered'?'Finance remembers your sign-in on this PC.':'Your next Finance sign-in will be remembered.'}</p>
+    <p>Windows protects the sign-in for your account on this PC. It works for reads and changes in this sandbox. Each action still needs your review.</p>
+    {mode==='off'?<button disabled={busy} onClick={()=>void change('enable')}>Remember my next Finance sign-in</button>:
+      <button disabled={busy} onClick={()=>void change('forget')}>Sign out and forget</button>}
+  </div>
+}
+
 export function FinanceMapping(){
   const [state,update]=useState<MappingState>()
   const [review,show]=useState<Registration>()
@@ -65,6 +95,7 @@ export function FinanceMapping(){
         </form>}
         {target && <dl>{keys.map(key=><div key={key}><dt>{labels[key]}</dt><dd>{target[key]}</dd></div>)}</dl>}
         {state.state==='configured' && <p>Saved locally. Review your company in Finance configuration to start a check. Mapping changes require your workspace administrator.</p>}
+        {state.state==='configured' && <RememberFinance/>}
         {state.state==='empty' && review && <form className="pf-form" onSubmit={event=>{event.preventDefault();void save()}}>
           <label className="mapping-confirm"><input type="checkbox" required/> I confirmed these identifiers belong to the approved nonproduction sandbox.</label>
           <div className="pf-actions">
