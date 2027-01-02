@@ -1,11 +1,16 @@
 ---
 title: Pin company targets to operating reviews
-status: Proposed
+status: Accepted
 ---
 
 # AD-0107 · Strategic context for operating evidence
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 9d7d5d6eabf6abd20c69fcff7f26253857c39018
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: Results are not credited to an agent without evidence. Showing a process before and after its agent started is the direction, and #118 tracks it.
 - Delivery status: Proposed for #118 and #141
 - Dependencies: AD-0105, AD-0106 and company model revisions
 

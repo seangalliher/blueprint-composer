@@ -123,7 +123,7 @@ describe('local Express API', () => {
     expect(read).toHaveBeenCalledTimes(2)
   })
 
-  it.each(['prerequisites', 'invoiceRecords', 'invoiceCollisions'])('keeps a slow %s response open past the desktop idle limit', async action => {
+  it.each(['prerequisites', 'invoiceRecords', 'invoiceCollisions', 'inspect', 'inspectLedger', 'compare', 'create', 'ledger'])('keeps a slow %s response open past the desktop idle limit', async action => {
     const check = vi.fn(async () => {
       await new Promise(resolve => setTimeout(resolve, 350))
       return { state:'references' as const, observed:{ companyVisible:false, ledgerVisible:false, currency:true, calendar:true, ledger:true }, checkedAt:new Date().toISOString() }

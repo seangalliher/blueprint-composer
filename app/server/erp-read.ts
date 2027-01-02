@@ -48,6 +48,26 @@ export class PrerequisiteFailure extends Error {
 const citation=z.strictObject({Url:z.string().min(1).max(16384),Label:z.string().min(1).max(1024)})
 const rowSet=z.strictObject({Value:z.array(z.unknown()).max(1)})
 const reviewRows=rowSet.extend({DeepLinks:z.array(citation).max(1).optional()})
+// A query can report an empty set with advice to recheck the context.
+// Never treat this as proof of absence. Discard the text and session metadata.
+const queryReply=z.strictObject({
+  Result:reviewRows,
+  Success:z.literal(true).optional(),
+  SessionId:z.guid().optional(),
+  Guidance:z.string().max(1024).startsWith('An empty result does not prove that the requested record is absent.').optional(),
+}).refine(reply=>!reply.Guidance || (!!reply.SessionId && reply.Result.Value.length===0))
+function queryRows(raw:unknown,review:boolean){
+  const reply=queryReply.parse(raw)
+  if(!review && !reply.SessionId && reply.Result.DeepLinks!==undefined)throw Error()
+  // Finance appends a record identifier to projected fields in a session.
+  // Only discard that one known metadata field. Callers still check every key.
+  return reply.Result.Value.map(row=>{
+    if(!reply.SessionId || !row || typeof row!=='object' || Array.isArray(row) || !Object.hasOwn(row,'RecId'))return row
+    const {RecId,...fields}=row as Record<string,unknown>
+    z.int().positive().parse(RecId)
+    return fields
+  })
+}
 const tool = 'data_find_entities_sql'
 const version = '2025-06-18'
 const stringArgument = z.object({ type: z.literal('string') })
@@ -138,13 +158,10 @@ async function openConnection(target: Registration, token:string, signal:AbortSi
     mark?.('checking the tool response')
     const reply=z.object({isError:z.literal(false).optional(),content:z.tuple([z.object({type:z.literal('text'),text:z.string()})])}).parse(result)
     mark?.('checking the result format')
-    const data=z.strictObject({
-      Result:purpose==='review'?reviewRows:rowSet,
-      Success:z.literal(true).optional(),
-    }).parse(JSON.parse(reply.content[0].text))
+    const rows=queryRows(JSON.parse(reply.content[0].text),purpose==='review')
     deadline.throwIfAborted()
     mark?.('validating the returned key')
-    return data.Result.Value
+    return rows
   }
   return {read,list,rpc,deadline,next:()=>next++}
 }
@@ -152,8 +169,8 @@ async function openReader(target:Registration, token:string, signal:AbortSignal,
   return (await openConnection(target,token,signal,send)).read
 }
 
-// Only the optional prerequisite and invoice reviews accept query citations.
-// Keep direct visibility, comparison and setup contracts unchanged.
+// The optional prerequisite and invoice reviews also accept citations
+// without a session ID. All projected fields still undergo exact checks.
 async function openReviewReader(target:Registration, token:string, signal:AbortSignal, send:typeof fetch,
   mark?:(phase:ReadPhase)=>void){
   const {read}=await openConnection(target,token,signal,send,90000,mark)
@@ -425,8 +442,9 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
   const blockers:string[]=[]
   if(found==='different')blockers.push('A ledger already exists with different or incomplete settings. No changes allowed.')
   const session=await openConnection(context,token,signal,send)
+  const rowType=ledgerTools(session.list.tools)
   if(found==='unseen'){
-    if(!ledgerTools(session.list.tools))blockers.push('Required Finance form tools unavailable.')
+    if(!rowType)blockers.push('Required Finance form tools unavailable.')
     for(const [,,label,table,column,key] of prerequisites.slice(2)){
       guard()
       const expected=scope[key]
@@ -440,7 +458,7 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
   async function submit(reserve:()=>void){
     guard()
     session.deadline.throwIfAborted()
-    if(used || found!=='unseen' || blockers.length)throw Error()
+    if(!rowType || used || found!=='unseen' || blockers.length)throw Error()
     used=true
     reserve()
     await fillLedger(scope,async(name,args)=>{
@@ -450,7 +468,7 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
       return formResult(result)
     },async()=>{
       if(await identity.observe()!=='same' || await observe()!=='unseen')throw Error()
-    })
+    },rowType)
   }
   return {record,blockers,matches:found==='same',submit,observe}
 }

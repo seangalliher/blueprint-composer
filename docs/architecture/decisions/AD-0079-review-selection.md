@@ -1,11 +1,16 @@
 ---
 title: Carry review priorities from the library into Composer
-status: Proposed
+status: Accepted
 ---
 
 # AD-0079 · Collection review selections
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 525be7e4aa57deabdc36cb09022f965c892fbe28
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: The review list is a reading aid. AD-0114 and AD-0116 govern choosing parts, and #232 tracks it for the website.
 - Delivery status: Proposed for #129
 - Dependencies: Process packs, the pinned public invoice collection and Blueprint Explorer
 

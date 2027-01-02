@@ -1,11 +1,16 @@
 ---
 title: Separate private Finance observations from company design
-status: Proposed
+status: Accepted
 ---
 
 # AD-0082 · Review an existing company before reusing settings
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob f20078b5cb2585bc7b141dfc73bec6877bae92f9
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: Four Finance values can be reused from a discovered company. This limit covers the first slice, not the direction in AD-0124. See #136 and #137.
 - Delivery status: Proposed for #137, #138 and #139
 - Dependencies: AD-0080 and AD-0081
 

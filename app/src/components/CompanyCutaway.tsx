@@ -1,4 +1,5 @@
 import { useState, useRef, useMemo, useEffect, useLayoutEffect, type RefObject } from 'react'
+import {Clock} from 'lucide-react'
 import {routeCurve,visiblePins} from '../ui/room-projection'
 import { companyFloors, sceneWindow, type Space } from '../ui/company-floors'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -83,8 +84,9 @@ function Transfer({leg,d}:{leg:Leg;d:string}){
   return <circle className="route-transfer" ref={dot} r="8" data-paused-fraction={leg.since===undefined?leg.elapsed/leg.duration:undefined}/>
 }
 
-export function CompanyCutaway({compact,showPlanned,company,angles,overlay,counts,routes,leg,shared,area,highlight,focusAreas,areas,local,visible,designs,selected,select,inspect}:{
+export function CompanyCutaway({operating,compact,showPlanned,company,angles,overlay,counts,routes,leg,shared,area,highlight,focusAreas,areas,local,visible,designs,selected,select,inspect}:{
   compact?:boolean
+  operating?:{summit?:boolean; missed?:boolean; waiting?:number; room?:string; follow?:()=>void}
   showPlanned?:boolean
   company:string
   angles:RefObject<Map<string,number>>
@@ -104,6 +106,7 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
   inspect:(area:string)=>void
   select:(id:string)=>void
 }) {
+  const summit=!!operating?.summit
   const [turned,rotate]=useState(false)
   const [mode,setMode]=useState<'loading'|'drawing'|'model'>('loading')
   const [hover,describe]=useState('')
@@ -151,7 +154,7 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
       if(disposed)return
       if(!target.getContext('webgl2',{alpha:true,antialias:true}))return fallback()
       scene.current=createScene(target,id=>pick.current(id),describe,showFloors,project,
-        angles.current.get(company),angle=>angles.current.set(company,angle))
+        angles.current.get(company),angle=>angles.current.set(company,angle),summit)
       setMode('model')
     }).catch(fallback)
     return ()=>{
@@ -160,7 +163,7 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
       scene.current?.dispose()
       scene.current=undefined
     }
-  },[available,angles,company])
+  },[available,angles,company,summit])
   useEffect(()=>{
     if(mode!=='model' || !available)return
     const redraw=()=>scene.current?.update(levels,selected,separate)
@@ -190,9 +193,10 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
   const pins=anchors.filter(p=>counts.has(p.id) && rooms.has(p.id))
   const center=pins.reduce((a,p)=>({x:a.x+p.x/pins.length,y:a.y+p.y/pins.length}),{x:0,y:0})
   const badge=(id:string)=>counts.has(id)?name+' · '+counts.get(id):undefined
-  return <div className="company-cutaway" data-scene={mode} data-large={large && model}>
+  const queued=operating?.room && anchors.find(point=>point.id===operating.room)
+  return <div className="company-cutaway" data-operating={!!operating} data-scene={mode} data-large={large && model}>
     <div className="pf-between"><small>Floor = business area · Room = business process</small>
-      {model && furnished && !multiRow && levels.length>1 && <button onClick={()=>spreadFloors(!spread)}>{spread?'Assemble floors':'Separate floors'}</button>}
+      {model && !summit && furnished && !multiRow && levels.length>1 && <button onClick={()=>spreadFloors(!spread)}>{spread?'Assemble floors':'Separate floors'}</button>}
       {model && <button aria-pressed={large} onClick={()=>enlarge(!large)}>{large?'Fit panel':'Enlarge model'}</button>}
       <button onClick={()=>{if(model)scene.current?.rotate();else rotate(!turned)}}>{model?'Rotate 90°':'Reverse view'}</button>
     </div>
@@ -210,8 +214,13 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
         Showing {rooms.size} of {visible.length} matching rooms in 3D. All matches are listed below.
       </small>}
     </div>}
+    {summit && operating?.waiting && (!model || !furnished || !queued) &&
+      <button className="op-queue" onClick={operating.follow}><Clock/>{operating.room} · {operating.waiting} waiting for approval</button>}
     <div className="scene-window" hidden={!model}>
       <canvas ref={canvas} aria-hidden="true"/>
+      {model && furnished && queued && operating?.waiting && <button className="op-pin"
+        style={{left:queued.x,top:queued.y}} onClick={operating.follow}>
+        <Clock/>{operating.waiting} waiting for approval</button>}
       {model && arrows.length>0 && <svg className="room-routes" aria-hidden="true">{arrows}</svg>}
       {model && shared && pins.length>1 && <svg className="room-trace" aria-hidden="true">
         {pins.map(p=><line key={p.id} x1={center.x} y1={center.y} x2={p.x} y2={p.y}/>)}
@@ -224,8 +233,8 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
         </button>
       })}
       <div className="scene-floors">
-        {levels.filter(f=>showPlanned || f.rooms.length).map(floor=><button key={floor.level} onClick={()=>inspect(floor.name)} data-selected={floor.highlighted || floor.name===highlight || floor.rooms.some(room=>room.id===selected && room.matched)}>
-          Floor {floor.level} · {floor.name}{!floor.rooms.length && " · No processes yet"}
+        {levels.filter(f=>showPlanned || f.rooms.length).map(floor=><button key={floor.level} data-late={summit && operating?.missed!==false && floor.name==='Finance'} onClick={()=>inspect(floor.name)} data-selected={floor.highlighted || floor.name===highlight || floor.rooms.some(room=>room.id===selected && room.matched)}>
+          {operating?String(floor.level).padStart(2,'0')+'  ':'Floor '+floor.level+' · '}{floor.name}{!floor.rooms.length && " · No processes yet"}
         </button>)}
       </div>
     </div>

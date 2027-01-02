@@ -1,11 +1,16 @@
 ---
 title: Pin portable company objects separately from local revisions
-status: Proposed
+status: Accepted
 ---
 
 # AD-0114 · Company model identity and compatibility
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob dc37e863e35266ca1a144d05ef4bb04c3eae5950
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: AD-0124 also names enterprise and component blueprints. #231 and #230 track them. A business area is a floor and a process is a room.
 - Delivery status: Proposed for #150, #152 and #154
 - Dependencies: AD-0109, AD-0028
 

@@ -1,11 +1,15 @@
 ---
 title: Reconcile operating reviews with separately signed case measurements
-status: Proposed
+status: Accepted
 ---
 
 # AD-0113 · Independent measurements for a saved operating review
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 727cac74bf7fbea36fdafbf0321f8ce70b72df71
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
 - Delivery status: Proposed for #22 and #118
 - Dependencies: AD-0042, AD-0085, AD-0111
 

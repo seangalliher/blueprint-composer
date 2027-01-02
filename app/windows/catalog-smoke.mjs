@@ -103,7 +103,29 @@ try {
     await expect(page.locator('.lane-card').first()).toBeVisible()
     await open()
   }
-  await button('Load Microsoft catalog').click()
+  await expect(page.locator('h1')).toHaveText('Blueprint library')
+  await expect(button('Process catalog')).toHaveCount(0)
+  await expect(field('Coverage')).toBeVisible({timeout:30000})
+  const tiles=page.locator('.library-node')
+  const area=name=>tiles.filter({hasText:name})
+  const capture=async name=>{if(process.argv.includes('--screens'))await page.screenshot({path:'build/library-'+name+'.png'})}
+  await capture('map')
+  await checkAccess(page,'Library process map')
+  await area('Record to report').press('Enter')
+  await expect(page.locator('#map-level')).toBeFocused()
+  await expect(tiles.first()).toBeVisible()
+  await capture('record')
+  await tiles.first().click()
+  await expect(page.locator('[data-library-entry^="catalog:"]').first()).toBeVisible()
+  await button('All processes').click()
+  await area('Source to pay').click()
+  await expect(page.locator('[data-library-entry="starter"]')).toBeVisible()
+  await tiles.filter({hasText:/[1-9] blueprint/}).first().click()
+  await expect(page.locator('[data-library-entry="starter"]')).toBeVisible()
+  await capture('area')
+  await checkAccess(page,'Library area results')
+  await button('All processes').click()
+  expect(downloads).toBe(0)
   await field('Coverage').selectOption('draft', { timeout: 30000 })
   await expect(page.locator('button.pf-row').filter({ hasText: '1 draft' })).toHaveCount(2)
   await page.locator('button.pf-row').filter({ hasText: '75.50.020.000' }).click()
@@ -145,6 +167,21 @@ try {
     await compare()
     await expect(page.locator('.lane-card').filter({ hasText: 'Read inquiry' })).toBeVisible()
   }
+  const legacy='http://127.0.0.1:48979/?from=portfolio&view=processes'
+  const map=async()=>{
+    await expect(page.locator('.pf-map')).toBeVisible()
+    await expect(page.locator('.process-catalog-view')).toHaveCount(0)
+    await expect(button('Process catalog')).toHaveCount(0)
+  }
+  await page.goto(legacy)
+  await map()
+  const [record]=await (await page.request.get('http://127.0.0.1:48979/api/process-catalog')).json()
+  await page.goto(legacy+'&processId='+encodeURIComponent(record.id)+'&processVersion='+record.version)
+  await expect(page.locator('.pc-detail-back')).toBeVisible()
+  await expect(page.getByRole('link',{name:'Process catalog'})).toHaveCount(0)
+  await page.locator('.pc-detail-back').click()
+  await map()
+  console.log('Legacy portfolio map and pinned editor return passed')
   console.log(
     'Two catalog starters, exact draft coverage, generated steps and independent process creation passed',
   )

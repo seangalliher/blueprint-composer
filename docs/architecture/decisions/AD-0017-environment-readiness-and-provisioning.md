@@ -1,15 +1,20 @@
 ---
 title: AD-0017 Environment Readiness and Provisioning
 description: Pick a Copilot Studio environment with a readiness check, and create a Sandbox from the app through a provider interface, a reviewed allowlist and an exact-scope human approval.
-status: Proposed
+status: Accepted
 ms.date: 2026-12-18
 ---
 
 # AD-0017: Environment Readiness and Provisioning
 
-- Status: Proposed (awaiting accountable human acceptance)
+- Status: Accepted
 - Priority: P1
 - Human decision owner: Sean Galliher (@seangalliher)
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 81b250b91f253019ddadb82d324cc128f1598077
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: Creating a Sandbox or Developer environment is on by default and still needs its own confirmation each time. Accepting this record creates nothing.
 - Delivery status: In progress. Issues [#5](https://github.com/seangalliher/blueprint-composer/issues/5) and [#6](https://github.com/seangalliher/blueprint-composer/issues/6). Built so far (#5): the API reports the environment types it allows; the picker suggests a Developer, Sandbox or trial environment with one sentence for each environment, and a Readiness list shows signed in, environment selected, type allowed, tools online, contract verified, credit capacity and whether the workflows of the selected environment can be read (a harmless read that a person starts and that shows the count), each with what to do next. Built so far (#6): the server side of creating a Sandbox or Developer environment through `pac` (a plan, a typed single-use confirmation, one request, and finding the new environment when asked) and a section of the Copilot Studio panel that reviews the plan and confirms it, tested against a fake `pac`. Not built: region, capacity and workflow count for every listed environment (the service reports them only for the selected one), the community PPAC MCP adapter, and a live check of `pac`.
 - Dependencies: AD-0014 Copilot Studio MCP transport (sign-in, contract check, exact-scope approvals); AD-0003 human authority and review
 

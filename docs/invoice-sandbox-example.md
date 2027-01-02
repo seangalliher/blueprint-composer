@@ -28,6 +28,8 @@ Use the built-in manufacturing example, US small orders, seed 1, Missing evidenc
 
 ## Test the receipt route
 
+The desktop keeps Finance setup, comparison and invoice responses open past the ordinary idle limit so that a slow readback can finish. This does not extend an approval. If the connection closes during submission, inspect the existing attempt before doing anything else.
+
 The optional invoice and example ID checks allow up to 90 seconds for Finance to respond. Composer validates and discards optional [query links](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/copilot/mcp/mcp-deep-links). A link alone cannot verify a record. A timeout or unsupported result leaves the check inconclusive. No request is repeated automatically.
 
 Before reviewing Studio, you can choose **Check invoice and order in Finance** and sign in. Expand **Check the missing receipt example** to opt into a separate read of the sample line and receipt keys. Composer checks the draft and processing records, their invoice accounts and a single order line with numeric quantity 10 and price 25. It then requests only the company and original order key from receipt rows for this order. It does not check delivered quantities or read a test note in this step.

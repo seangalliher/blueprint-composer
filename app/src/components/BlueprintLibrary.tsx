@@ -1,4 +1,7 @@
 import { useEffect, lazy, Suspense, Children, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { CatalogStarts } from './CatalogStarts'
+import { LibraryProcessMap } from './LibraryProcessMap'
+import { libraryTiles, libraryLocation } from '../domain/library-areas'
 import { CatalogComparison } from './CatalogComparison'
 import { BusinessCatalog } from './BusinessCatalog'
 import type { CatalogItem } from '../domain/catalog-design'
@@ -49,7 +52,9 @@ function linkedDesigns(collection:Collection) {
 const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
 
 type Preview = { previous?:Preview; localId?:string; context?:string; selected?: ReviewSelection; starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
-export function BlueprintLibrary({visit,destination,initialSummit,initialInvoice,openTemplate,companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
+export function BlueprintLibrary({initialMap=false,initialQuery='',visit,destination,initialSummit,initialInvoice,openTemplate,companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
+  initialMap?:boolean
+  initialQuery?:string
   visit: (process: ManagedProcess) => void
   destination:Destination
   initialSummit?: boolean
@@ -71,7 +76,7 @@ export function BlueprintLibrary({visit,destination,initialSummit,initialInvoice
   const [changes,describe] = useState('')
   const [defaults] = useState(getSeedBlueprints)
   const personal = blueprints.filter(b=>sample || b.version>1 || !defaults.some(d=>d.id===b.id) || processes.some(p=>p.blueprintId===b.id))
-  const [community, browse] = useState(!sample && (!!initialInvoice || !!initialSummit || !personal.length))
+  const [community, browse] = useState(!sample && (initialMap || !!initialInvoice || !!initialSummit || !personal.length))
   const [summit,explore]=useState<(CompanyExample & {fileHash?:string;tour?:boolean;session?:CaseSession})>()
   async function openSummit(tour=false){
     lock(true)
@@ -106,8 +111,10 @@ export function BlueprintLibrary({visit,destination,initialSummit,initialInvoice
   async function loadCatalog(){
     setCatalogState('reading')
     try{
-      setCatalog(await requestJson<CatalogItem[]>('/api/bpc/load',{method:'POST',body:'{}'}))
+      const rows=await requestJson<CatalogItem[]>('/api/bpc/load',{method:'POST',body:'{}'})
+      setCatalog(rows)
       setCatalogState('ready')
+      return rows
     }catch{setCatalogState('error')}
   }
   const reviewing = !!preview
@@ -126,7 +133,33 @@ export function BlueprintLibrary({visit,destination,initialSummit,initialInvoice
   }, [reviewing,summit,preview?.previous,reference])
   const [status,say] = useState('')
   const [busy, lock] = useState(false)
-  const [query,search] = useState('')
+  const [query,search] = useState(initialQuery)
+  const [map,setMap] = useState(initialMap)
+  const [area,setArea] = useState('')
+  const [group,setGroup] = useState('')
+  const [application,selectApplication]=useState('')
+  const [coverageFilter,setCoverage]=useState('')
+  function chooseArea(next:string,sub='') {
+    setArea(next)
+    setGroup(sub)
+    setLimit(0)
+    requestAnimationFrame(()=>document.getElementById('map-level')?.focus())
+  }
+  function resetFilters(){
+    filter('all')
+    search('')
+    setLimit(0)
+    setCoverage('')
+    selectApplication('')
+  }
+  async function openReference(id:string){
+    const rows=catalog.length ? catalog : await loadCatalog()
+    const item=rows?.find(row=>row.id===id)
+    if(item) {
+      returnKey.current='start:'+id
+      selectReference(item)
+    } else say('Process reference unavailable. Check the Microsoft workbook or use a local design.')
+  }
   const [kind,filter]=useState('all')
   const includes=(type:string)=>kind==='all'||kind===type
   const normalize=(text:string)=>text.toLowerCase().replace(/[-–—]/g,' ')
@@ -141,9 +174,14 @@ export function BlueprintLibrary({visit,destination,initialSummit,initialInvoice
     return hit && <small>Matched {hit}</small>
   }
   const showCatalog = !sample && includes('process')
-  const visibleLimit = limit || (query.trim() ? 5 : 0)
+  const filtered=!!(query.trim()||application||coverageFilter)
+  const results=!map||!!area||filtered
+  const visibleLimit = limit || (map && results ? 8 : query.trim() ? 5 : 0)
   const inspect = coverage(blueprints,processes)
-  const references = showCatalog ? catalog.filter(row=>matches([
+  const allReferences = showCatalog ? catalog.filter(row=>
+    (!coverageFilter || inspect(row.id).status.toLowerCase().includes(coverageFilter)) &&
+    (!application || (application==='ERP' ? /Finance|Supply Chain Management/.test(row.products) : row.products.includes(application))) &&
+    matches([
     row.id,row.name,row.area,row.group,row.products,...row.scenarios,mappings.find(m=>m.id===row.id)?.title,
   ].join(' '))) : []
   const catalogTerms = (id:string) => {
@@ -152,14 +190,21 @@ export function BlueprintLibrary({visit,destination,initialSummit,initialInvoice
     const row = catalog.find(item=>item.id===mapping.id)
     return [mapping.id,mapping.title,row?.name,row?.group].join(' ')
   }
-  const companyRows = sample || !includes('company') ? [] : Children.toArray(companyDesigns(community,matches,busy))
-  const showSummit=!sample && community && includes('company') && matches('Summit Pumps CO-101 Finance FL-102 Operations FL-101 Leadership FL-103 Accounts payable RM-104 Resolve invoice exceptions PR-104 AG-104 Discrepancy analyst')
-  const starter=community && includes('collection') && matches([invoice.name,catalogTerms('invoice-exception-triage'),'supplier invoice','complete collection Finance Source to pay AP short receipt quantity mismatch 10 billed 8 received skills',...linkedDesigns(invoice)].join(' ')) && defaults.find(b=>b.id==='invoice-exception-triage')
-  const list = (community ? defaults : personal).filter(b=>{
+  const companyRows = map || sample || !includes('company') ? [] : Children.toArray(companyDesigns(community,matches,busy))
+  const showSummit=!map && !sample && community && includes('company') && matches('Summit Pumps CO-101 Finance FL-102 Operations FL-101 Leadership FL-103 Accounts payable RM-104 Resolve invoice exceptions PR-104 AG-104 Discrepancy analyst')
+  const collectionEntry=community && includes('collection') && matches([invoice.name,catalogTerms('invoice-exception-triage'),'supplier invoice','complete collection Finance Source to pay AP short receipt quantity mismatch 10 billed 8 received skills',...linkedDesigns(invoice)].join(' ')) && defaults.find(b=>b.id==='invoice-exception-triage')
+  const allDesigns = (community ? defaults : personal).filter(b=>{
     const c=community ? undefined : origins?.[b.id]?.collection
     return includes(c?'collection':'process') && matches([b.name,b.domain,b.bpc?.bpcAreaTitle,b.bpc?.bpcSequenceId,community?catalogTerms(b.id):'',
       ...(c?[c.name,'collection skills',...linkedDesigns(c)]:['process only'])].join(' '))
   })
+  const locations = allDesigns.map(b=>libraryLocation(b,catalog))
+  const inScope=(x:{area:string;group?:string})=>(!area || area===x.area) && (!group || group===x.group)
+  const entries=collectionEntry ? [...locations,libraryLocation(collectionEntry,catalog)] : locations
+  const tiles=map ? libraryTiles(entries,allReferences,area,!filtered && kind==='all') : []
+  const references=allReferences.filter(inScope)
+  const list=allDesigns.filter((_,i)=>inScope(locations[i]))
+  const starter=collectionEntry && inScope(libraryLocation(collectionEntry,catalog)) && collectionEntry
   const [expected,checkDigest]=useState('')
   async function review(source:Blueprint|File, sharing=false, complete=false, context?:string) {
     lock(true)
@@ -244,8 +289,8 @@ export function BlueprintLibrary({visit,destination,initialSummit,initialInvoice
   if(reference) return <section>
     <h2 id="library-reference" tabIndex={-1}>Microsoft process reference</h2>
     <BusinessCatalog library={{items:catalog,item:reference,back:()=>selectReference(undefined)}}
-      initialQuery={query} processes={processes} visit={visit} blueprints={blueprints}
-      sample={sample} start={start} guide={guide} saved={saved}/>
+      processes={processes} visit={visit} blueprints={blueprints}
+      guide={guide} saved={saved}/>
   </section>
   if(summit && !preview)return <Suspense fallback={<p role="status">Opening Summit Pumps…</p>}>
     <SummitPreview key={destination.active??'shared'} destination={destination} example={summit} remember={session=>explore(old=>old && {...old,session})} pick={selected=>explore({...summit,selected,tour:false})}
@@ -348,59 +393,48 @@ export function BlueprintLibrary({visit,destination,initialSummit,initialInvoice
   }
   return <>
     {guide}
-    {!sample && <div className="pf-tools">
+    {!sample && <div className="pf-tools library-sources">
       <button disabled={busy} aria-pressed={!community} onClick={()=>browse(false)}>My library</button>
       <button disabled={busy} aria-pressed={community} onClick={()=>browse(true)}>Community</button>
       <a href="https://composerblueprints.com/#explorer" target="_blank" rel="noreferrer">Blueprint Explorer ↗</a>
       <a href={hub} target="_blank" rel="noreferrer">Browse GitHub ↗</a>
     </div>}
-    <article ref={listPanel}>
-      <h2>{sample?'Your saved designs':'Find a design or process'}</h2>
-      <div className="pf-tools"><input type="search" placeholder="Find a blueprint" aria-label="Find a blueprint" value={query} onChange={e=>{search(e.target.value);setLimit(0)}}/>
-        {!sample && <select aria-label="Design type" value={kind} onChange={e=>filter(e.target.value)}>
+    <article ref={listPanel} className="library-browser">
+      <div className="pf-between">
+        <h2>{sample?'Your saved designs':map?'Browse by process':'Find a design or process'}</h2>
+        <div className="pf-tools" role="group" aria-label="Browse blueprints">
+          <button aria-pressed={!map} onClick={()=>{setMap(false);chooseArea('');setCoverage('');selectApplication('')}}>List</button>
+          <button aria-label="Blueprint process map" aria-pressed={map} onClick={()=>{setMap(true);if(kind==='company')filter('all');setLimit(0)}}>Process map</button>
+        </div>
+      </div>
+      <div className="pf-tools"><input type="search" placeholder={map?'Process, scenario or ID':'Find a blueprint'} aria-label="Find a blueprint" value={query} onChange={e=>{search(e.target.value);setLimit(0)}}/>
+        {!sample && <select aria-label="Design type" value={kind} onChange={e=>{filter(e.target.value);if(e.target.value==='company'){setMap(false);chooseArea('')}setCoverage('');selectApplication('')}}>
           <option value="all">All designs</option>
           <option value="company">{community?'Industry templates':'Company templates'}</option>
           <option value="collection">Collections</option>
           <option value="process">Processes only</option>
         </select>}
-        {(kind!=='all'||query) && <button type="button" onClick={()=>{filter('all');search('');setLimit(0);listPanel.current?.querySelector('input')?.focus()}}>Clear filters</button>}
+        {(kind!=='all'||query||filtered) && <button type="button" onClick={()=>{resetFilters();listPanel.current?.querySelector('input')?.focus()}}>Clear filters</button>}
         {!sample && <>
           <button type="button" data-library-entry="file" disabled={busy} onClick={()=>filePicker.current?.click()}
             title="Import a blueprint, collection or company template (.json)">Import JSON</button>
           <input hidden ref={filePicker} aria-label="Import a blueprint, collection or company template (.json)" disabled={busy} type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void review(f)}}/>
         </>}
       </div>
-      {showCatalog && <section aria-label="Dynamics 365 Business Process Catalog">
-        <h3>Dynamics 365 Business Process Catalog</h3>
-        {catalog.length ? <>
-          <small>Microsoft · November 2026 · {references.length} of {catalog.length} process references</small>
-          <CatalogComparison key={community?'community':'personal'} baseline={catalog} designs={personal}/>
-          {references.slice(0,visibleLimit).map(row=><button key={row.id} className="pf-row"
-            data-library-entry={'catalog:'+row.id} disabled={busy}
-            onClick={()=>{returnKey.current='catalog:'+row.id;selectReference(row)}}>
-            <BookOpen/><span>{row.name}<small>{row.area} / {row.group} · {row.id} · {inspect(row.id).status}</small></span>
-            Review process
-          </button>)}
-          <div className="pf-tools">
-            {references.length>visibleLimit && <button onClick={()=>setLimit(visibleLimit+15)}>{visibleLimit?'More catalog processes':'Browse processes'}</button>}
-            {limit>0 && <button onClick={()=>setLimit(0)}>Show fewer</button>}
-          </div>
-        </> : <div className="pf-tools">
-          <button disabled={busy||catalogState==='reading'} onClick={()=>void loadCatalog()}>
-            {catalogState==='reading'?'Reading catalog…':'Load Microsoft catalog'}
-          </button>
-          <small>November 2026 · 5.3 MB from Microsoft · Saved on this PC for offline search</small>
-          {catalogState==='error' && <p role="alert">Catalog unavailable. Retry or use a local design.</p>}
-        </div>}
-      </section>}
-      {showCatalog && <h3>{community?'Community designs':'Saved designs'}</h3>}
+      {map && <LibraryProcessMap area={area} group={group} choose={chooseArea} tiles={tiles} loaded={showCatalog && !!catalog.length}/>}
+      {map && !area && !filtered && !sample && includes('process') && <CatalogStarts saved={saved} pending={busy||catalogState==='reading'}
+        work={async fn=>{lock(true);say('');try{await fn()}catch{say('Could not save your process. Check the fields and try again.')}finally{lock(false)}}}
+        open={id=>void openReference(id)}/>}
+      <p role="status">{status}</p>
+      {results && <>
+      {showCatalog && <h3>{community?'Community blueprints':'Saved blueprints'}</h3>}
+      {map && !starter && !list.length && !!references.length && <p>No matching blueprints here. Review a Microsoft process below to design your own.</p>}
       {showSummit && <button data-library-entry="summit" className="pf-row" disabled={busy} onClick={()=>void openSummit()}>
         <BookOpen/><span>Summit Pumps<small>Explore Finance, Receiving and the people and agents behind an invoice hold.</small></span>Explore company
       </button>}
       {starter && <button data-library-entry="starter" className="pf-row" disabled={busy} onClick={()=>void review(starter,false,true)}><BookOpen/><span>Vendor invoice exceptions<small>10 billed, 8 received. Decide who should review the mismatch.</small><small>Complete collection · 7 designs including the Invoice Exception Workbench app</small>{matchedAsset(invoice)}</span>Preview</button>}
       {starter && <a href={hub+'/tree/main/vendor-invoice-exceptions'} target="_blank" rel="noreferrer">Open the invoice collection on GitHub ↗</a>}
-      <p role="status">{status}</p>
-      {!sample&&!community&&includes('company')&&!query&&<CompanyCopies {...destination}/>}
+      {!map&&!sample&&!community&&includes('company')&&!query&&<CompanyCopies {...destination}/>}
       {companyRows}
       {!showSummit && !companyRows.length && !starter && !list.length && !references.length && <p>{query||kind!=='all'?'No matching blueprints.':'Choose a Community starter or import a file to begin.'}</p>}
       {list.map(b=>{
@@ -411,6 +445,43 @@ export function BlueprintLibrary({visit,destination,initialSummit,initialInvoice
         {!community && existing && <button disabled={busy} onClick={()=>start(b.id)}>New process</button>}
         {!community && !sample && <button data-library-entry={'share:'+b.id} disabled={busy || origins?.[b.id]?.restricted} title={origins?.[b.id]?.restricted?'Restricted import':undefined} aria-label={(origins?.[b.id]?.collection?'Customize & export ':'Share ')+b.name} onClick={()=>void review(b,true)}>{origins?.[b.id]?.collection?'Customize & export':'Share'}</button>}
       </div>})}
+      </>}
+      {showCatalog && <section aria-label="Dynamics 365 Business Process Catalog">
+        <h3>Dynamics 365 Business Process Catalog</h3>
+        {catalog.length ? <>
+          <small>Microsoft · November 2026 · {references.length} of {catalog.length} process references</small>
+          {map && <div className="pf-tools">
+            <select aria-label="Coverage" value={coverageFilter} onChange={e=>{setCoverage(e.target.value);setLimit(0)}}>
+              <option value="">Any coverage</option><option value="curated">Curated starters</option>
+              <option value="reviewed">Reviewed designs</option><option value="draft">Drafts</option><option value="no coverage">No coverage</option>
+            </select>
+            <select aria-label="Application" value={application} onChange={e=>{selectApplication(e.target.value);setLimit(0)}}>
+              <option value="">All applications</option><option value="ERP">Finance + Supply Chain</option><option>Finance</option><option>Supply Chain Management</option>
+            </select>
+            <select aria-label="Catalog area" value={area} onChange={e=>chooseArea(e.target.value)}>
+              <option value="">All areas</option>
+              {[...new Set([...catalog.map(x=>x.area),...entries.map(x=>x.area),area].filter(Boolean))].sort().map(a=><option key={a}>{a}</option>)}
+            </select>
+          </div>}
+          <CatalogComparison key={community?'community':'personal'} baseline={catalog} designs={personal}/>
+          {references.slice(0,visibleLimit).map(row=><button key={row.id} className="pf-row"
+            data-library-entry={'catalog:'+row.id} disabled={busy}
+            onClick={()=>{returnKey.current='catalog:'+row.id;selectReference(row)}}>
+            <BookOpen/><span>{row.name}<small>{row.area} / {row.group} · {row.id} · {inspect(row.id).status}</small></span>
+            Review process
+          </button>)}
+          <div className="pf-tools">
+            {results && references.length>visibleLimit && <button onClick={()=>setLimit(visibleLimit+15)}>{visibleLimit?'More catalog processes':'Browse processes'}</button>}
+            {limit>0 && <button onClick={()=>setLimit(0)}>Show fewer</button>}
+          </div>
+        </> : <div className="pf-tools">
+          <button disabled={busy||catalogState==='reading'} onClick={()=>void loadCatalog()}>
+            {catalogState==='reading'?'Reading catalog…':'Load Microsoft catalog'}
+          </button>
+          <small>November 2026 · 5.3 MB from Microsoft · Saved on this PC for offline search</small>
+          {catalogState==='error' && <p role="alert">Catalog unavailable. Retry or use a local design.</p>}
+        </div>}
+      </section>}
     </article>
   </>
 }

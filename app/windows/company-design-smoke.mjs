@@ -2165,7 +2165,7 @@ try {
   expect((await (await page.request.get(coverageApi+'companies')).json()).adoptions).toEqual(fresh.adoptions)
   await button('Close dialog').click()
   await page.locator('.desk-tree footer').getByRole('button',{name:'Blueprint Library'}).click()
-  await button('All library designs').click()
+  await expect(button('Import JSON')).toBeVisible()
   const [libraryPicker] = await Promise.all([
     page.waitForEvent('filechooser', { timeout: 5000 }),
     button('Import JSON').press('Enter'),

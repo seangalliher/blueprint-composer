@@ -16,7 +16,7 @@ export function CatalogStarts({ saved, pending, work, open }: Props) {
     <section className="catalog-starts">
       <div className="pf-grid">
         {mappings.map((m) => (
-          <button className="pf-tile" disabled={pending} key={m.id} onClick={() => open(m.id)}>
+          <button className="pf-tile" disabled={pending} key={m.id} data-library-entry={'start:'+m.id} onClick={() => open(m.id)}>
             {m.area === 'Source to pay' ? <Layers size={22} /> : <ShieldCheck size={22} />}
             <small>
               {m.area} · {m.id}

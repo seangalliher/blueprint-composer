@@ -6,7 +6,7 @@
 
 On desktop, use **Collapse navigation** beside the Company Composer name to make room for your model. **Expand navigation** restores the labels. This preference lasts until you reload the app.
 
-With no saved company, Home opens the blueprint picker directly. Expand the navigation rail for full labels. After your first save, Home shows your companies and recent work. Choose **Explore blueprints** there to reopen the picker. Optionally describe your activities to get a local keyword suggestion. For example, assembling parts suggests discrete manufacturing, while reselling finished products suggests wholesale distribution. Pick a card to override the suggestion. **Reset selection** follows the description again. The three industry examples preview local process templates and do not configure Finance. You can also create a company without a template.
+With no saved company, Home opens the blueprint picker directly. Expand the navigation rail for full labels. After your first save, Home shows your companies and recent work. Choose **Explore blueprints** and **Company blueprints and shared processes** there to reopen the picker. Optionally describe your activities to get a local keyword suggestion. For example, assembling parts suggests discrete manufacturing, while reselling finished products suggests wholesale distribution. Pick a card to override the suggestion. **Reset selection** follows the description again. The three industry examples preview local process templates and do not configure Finance. You can also create a company without a template.
 
 For the company setup walkthrough, choose **Core Finance → Start with Core Finance**. Name the company, enter its proposed code and owner, then tailor the scope and ledger references.
 
@@ -305,17 +305,23 @@ mismatched steps block that confirmation. Verify the draft again if the
 revision changed in Studio. Publishing here enables only a manual advisory
 workflow. The confirmation does not authorize a run or a business transaction.
 
+## Return to company models
+
+Home shows current ownership within the companies you can see in the selected scope and search. Groups filter companies independently of ownership. A jointly owned company appears once and lists its visible owners. Switch between **Hierarchy** and **List**, or search by name, entity code, group, process or owner. The same company opens from either view. Home remembers the search and view when you return in that session.
+
+**Resume model** reopens the last company even before it has a process. A recent process remains available when it belongs to the selected scope. **Forget** clears both shortcuts. The workspace saves identifiers only. Search text is kept in memory. Scope filters the view and grants no permissions.
+
 ## Review related processes
 
 Select a process with steps and choose **Workflow** to see the proposed design alongside the company tree and inspector. Switch between swimlanes and flow, or use **Expand** to inspect a larger diagram. Press Escape to return. The selected step stays with the process while you switch views. **View implementation** opens the linked workflow details. The diagram describes the design. The Finance sandbox test runs only the checks selected in Deploy.
 
-Select a name in the explorer to see its context on the canvas and in the details panel. Use the arrow beside the name to expand or collapse it. **Home** returns to your companies. **Enterprise structure** opens the entire enterprise even if the company picker on Home is filtered. The hierarchy uses saved ownership, with a single place for each company and all its owners shown on the canvas. Select a company to preview it, then choose **Open company**, press Enter or double-click to work inside it. **Up to enterprise** restores the hierarchy with the company highlighted.
+Select a name in the explorer to see its context on the canvas and in the details panel. Use the arrow beside the name to expand or collapse it. **Home** returns to your companies. **Enterprise** opens the entire enterprise even if the company picker on Home is filtered. The hierarchy uses saved ownership, with a single place for each company and all its owners shown on the canvas. Select a company to preview it, then choose **Open company**, press Enter or double-click to work inside it. **Up to enterprise** restores the hierarchy with the company highlighted.
 
 Enterprise Strategy and Objectives and OKRs distinguish the enterprise plan from each company's contributions. Use **Set enterprise goals** to save an enterprise direction and optional measurable objectives. Opening a company shows that company’s own plan. Changing enterprise goals does not overwrite or automatically assign local targets. Enterprise inventory counts reflect entries per company. A plan, a linked object or a success measure alone provides no evidence of a live deployment or a measured result.
 
 Expand **Business processes** to find a business area and its processes. Selecting a room marks the same process in the tree. In both enterprise and company views, expand **People and agents** for People or AI agents. Under **People**, select a reviewer role to see the approval step it covers. Expand **Workflows, apps and skills** for Workflows, Apps or Skills. A workflow design can exist before there is a link to Copilot Studio. **Review workflows** counts saved links. A mixed group of designs, links and tasks shows a total item count. In the enterprise view, each entry shows its company. Select it to review its use, then open the company to work on it. Select an outcome under **Performance and outcomes** to see its measure and open the scorecard. Use **Ctrl+K** or **Command+K** to search.
 
-The explorer footer opens **Blueprint Library** and **Settings** inside the company. Choose a shared process to review its destination and dependencies or **All library designs** to browse templates. Choose **Back to model** from Settings or select another tree item to continue.
+The explorer footer opens **Blueprint Library** and **Settings** inside the company. Use **List** for templates or **Process map** to drill from an end-to-end process into a process area. **Browse catalog** opens that same map. Counts separate blueprint entries from Microsoft process references. Without a local workbook, you can browse designs and choose whether to download the Microsoft references. Choose **Add a shared process to a company** to review a destination and dependencies. Choose **Back to model** from Settings or select another tree item to continue.
 
 In a company, choose **Business processes → Process map**. Use **Hide model explorer** beside Home for more canvas space. **Show model explorer** restores the same branches and selection. Typing in search opens the tree again. Select the company, a business area or a process to see **Design, Simulate, Deploy, Operate and Improve** across the top. The tree keeps its selection when you change stages. In **Simulate**, choose a process and edit its assumptions in the details panel. The canvas compares monthly time and cost. Hours freed count as capacity until you specify how much reduces spending. **Deploy** shows local workflow links for the current design. **Operate** groups goal reviews by room and labels simulated samples separately. **Improve** suggests steps to review from the process design. Selecting a stage does not deploy a workflow or certify it as live. Each area groups its processes and owners. Arrows show saved, current handoffs between visible processes. Open **Handoff details** for the complete names and direction. Select a process to inspect it or switch to **3D Explorer** with the same selection. These are design relationships. No transaction or live run is implied.
 
@@ -2468,7 +2474,11 @@ Supply an existing accessible company ID for the query context.
 3. Verify the returned account. Choose Check to query LegalEntities for
    that one code. Finance can log the request. No results are saved by Composer.
 4. Treat a visible code as a conflict. An empty result proves neither availability
-   nor permission to provision. Unsupported tools or response formats stop the check.
+   nor permission to provision. Confirm the lookup context and access using a
+   known company before acting on an empty result. Finance may include a session
+   identifier, internal record ID, links or empty-result guidance. Composer
+   discards this metadata and checks the exact requested keys. Unsupported
+   tools or response formats stop the check.
 
 After setup, a saved Core Finance design with a complete proposed entity profile
 and current dependencies also offers **Finance setup and comparison** in the company

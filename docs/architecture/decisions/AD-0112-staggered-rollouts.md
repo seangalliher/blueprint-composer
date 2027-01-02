@@ -1,11 +1,15 @@
 ---
 title: Align operating reviews by days since adoption
-status: Proposed
+status: Accepted
 ---
 
 # AD-0112 · Staggered rollouts
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 4ab3bfcd6488855f28bfe52e9f213c1ba6db86e4
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
 - Delivery status: Proposed for #118
 - Dependencies: AD-0108, AD-0111
 

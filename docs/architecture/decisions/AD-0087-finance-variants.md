@@ -1,11 +1,16 @@
 ---
 title: Reuse Finance decisions without exporting source settings
-status: Proposed
+status: Accepted
 ---
 
 # AD-0087 · Separate private Finance variants from reusable rules
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 096ba7b90cf92195a0d86818536c09733e5fa580
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: Later records add storage for these rules: AD-0094 and AD-0096.
 - Delivery status: Proposed for #138
 - Dependencies: AD-0082 and the local company design review
 

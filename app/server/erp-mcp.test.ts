@@ -217,6 +217,29 @@ describe('simulated ERP MCP',()=>{
     // The separately reviewed direct lookup contract is unchanged.
     await expect(transport([],streaming,true,{Result:{Value:[],DeepLinks:[link]}}).run()).rejects.toThrow()
   })
+  it.each([true,false])('uses projected keys in session replies and treats empty guidance as unseen, stream %s',async streaming=>{
+    const SessionId=randomUUID()
+    const Guidance='An empty result does not prove that the requested record is absent. Verify the context.'
+    const DeepLinks=[{Url:'https://example.invalid/private',Label:'Private'}]
+    const reader:typeof fetch=async(url,options)=>{
+      const {id}=JSON.parse(String(options?.body))
+      const Value=[[],[],[{CurrencyCode:'USD',RecId:41}],[{CalendarId:'Fiscal',RecId:42}],[{ChartOfAccounts:'Shared',RecId:43}]][id-3]
+      return transport([],streaming,true,{SessionId,Result:{Value,DeepLinks},...(id<5?{Guidance}:{})}).send(url,options)
+    }
+    const observed=await readPrerequisites(target,scope,'test',new AbortController().signal,()=>true,reader)
+    expect(observed).toEqual({companyVisible:false,ledgerVisible:false,currency:true,calendar:true,ledger:true})
+    const row={LegalEntityId:scope.entity,RecId:44}
+    await expect(transport([],streaming,true,{SessionId,Result:{Value:[row],DeepLinks}}).run()).resolves.toBe(true)
+    await expect(transport([],streaming,true,{SessionId,Guidance}).run()).resolves.toBe(false)
+    for(const extra of [
+      {SessionId,Guidance,Result:{Value:[row]}},{SessionId,Guidance:'Failed'}, {Guidance},
+      {SessionId:'private'}, {SessionId,Success:false}, {SessionId,Warning:'partial'},
+      ...[{...row,RecId:-1},{...row,RecId:'1'},{...row,other:1},{RecId:45},{...row,LegalEntityId:'WRONG'}]
+        .map(item=>({SessionId,Result:{Value:[item]}})),
+    ]){
+      await expect(transport([],streaming,true,extra).run()).rejects.toThrow()
+    }
+  })
   it('keeps strict prerequisite rows and rejects ambiguous or unsupported metadata',async()=>{
     const link={Url:'https://example.invalid/private',Label:'Private link'}
     const Result={Value:[],DeepLinks:[link]}

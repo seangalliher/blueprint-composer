@@ -568,9 +568,10 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
       res.sendStatus(403)
       return
     }
-    // These multi-query reviews have a 90s deadline. Leave the ordinary
-    // desktop idle timeout and the one-use sign-in deadlines unchanged.
-    if (['prerequisites', 'invoiceRecords', 'invoiceCollisions'].includes(req.body?.action)) {
+    // Allow the client to receive the result of a bounded review or submission,
+    // including independent readback. Do not extend the underlying grant.
+    if (['prerequisites', 'invoiceRecords', 'invoiceCollisions', 'inspect', 'inspectLedger',
+      'compare', 'create', 'ledger'].includes(req.body?.action)) {
       req.socket.setTimeout(120_000)
     }
     res.json(await financeCheck(req.body))
@@ -808,7 +809,7 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     try{res.status(201).json(await store.adoptModel(req.body))}
     catch{res.status(409).json({message:'Review the latest company and source before saving a new draft.'})}
   })
-  app.get('/api/recent-design', (_,res)=>res.set('Cache-Control','no-store').json({selection:store.recentDesign()}))
+  app.get('/api/recent-design', (_,res)=>res.set('Cache-Control','no-store').json({selection:store.recentDesign(),company:store.recentCompany()}))
   app.post('/api/recent-design', (req,res)=>res.json({selection:store.rememberDesign(req.body?.selection)}))
   app.get('/api/companies', (req,res)=>res.json(req.query.include==='groups'
     ? {...store.directory(),groups:store.homeGroups()} : store.directory()))

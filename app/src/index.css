@@ -11,6 +11,32 @@
   --pbc-rail-ink: #d9e7f7;
   --pbc-rail-active: #214364;
   --pbc-mint: #6ae3cd;
+  --pbc-resume-start: #103449;
+  --pbc-resume-end: #00645d;
+  --pbc-resume-ink: #ffffff;
+  --pbc-resume-label: #94ead3;
+  --pbc-resume-line: rgba(198,247,239,.16);
+  --pbc-model-board: #eff4f7;
+  --pbc-model-line: #dae4eb;
+  --pbc-model-dot: rgba(168,189,206,.36);
+  --pbc-model-root: #ecfbf7;
+  --pbc-model-ink: #09544d;
+  --pbc-model-edge: #69bca9;
+  --pbc-operate-sky: #eef3f6;
+  --pbc-operate-ground: #dce7ed;
+  --pbc-operate-grid: #dbe6ec;
+  --pbc-operate-trend: #597b93;
+  --pbc-operate-teal: #00695e;
+  --pbc-operate-navy: #112c40;
+  --pbc-operate-ink: #13293a;
+  --pbc-operate-white: #ffffff;
+  --pbc-operate-mint: #6ae3cd;
+  --pbc-operate-amber: #ffd58a;
+  --pbc-operate-focus: #f0a43b;
+  --pbc-operate-graph: #1d2226;
+  --pbc-operate-lane: #293136;
+  --pbc-operate-step: #204744;
+  --pbc-operate-waiting: #614618;
   color-scheme: light;
   --pbc-bg: #f5f5f4;
   --pbc-bg-elevated: #fafaf9;
@@ -48,6 +74,32 @@ html[data-theme="dark"] {
   --pbc-rail-ink: #d9e7f7;
   --pbc-rail-active: #214364;
   --pbc-mint: #6ae3cd;
+  --pbc-resume-start: #103449;
+  --pbc-resume-end: #00645d;
+  --pbc-resume-ink: #ffffff;
+  --pbc-resume-label: #94ead3;
+  --pbc-resume-line: rgba(198,247,239,.16);
+  --pbc-model-board: #172a38;
+  --pbc-model-line: #385165;
+  --pbc-model-dot: rgba(168,189,206,.36);
+  --pbc-model-root: #123c3a;
+  --pbc-model-ink: #bff5ec;
+  --pbc-model-edge: #69bca9;
+  --pbc-operate-sky: #142736;
+  --pbc-operate-ground: #10202d;
+  --pbc-operate-grid: #203748;
+  --pbc-operate-trend: #9fbdd0;
+  --pbc-operate-teal: #6ae3cd;
+  --pbc-operate-navy: #112c40;
+  --pbc-operate-ink: #13293a;
+  --pbc-operate-white: #ffffff;
+  --pbc-operate-mint: #6ae3cd;
+  --pbc-operate-amber: #ffd58a;
+  --pbc-operate-focus: #f0a43b;
+  --pbc-operate-graph: #1d2226;
+  --pbc-operate-lane: #293136;
+  --pbc-operate-step: #204744;
+  --pbc-operate-waiting: #614618;
   color-scheme: dark;
   --pbc-bg: #18191c;
   --pbc-bg-elevated: #202125;
@@ -280,4 +332,10 @@ pre,
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+.library-node {
+  --pbc-library-surface: color-mix(in srgb,var(--pbc-library-ink) 10%,var(--pbc-surface));
+  --pbc-library-outline: color-mix(in srgb,var(--pbc-library-ink) 54%,var(--pbc-border));
+  --pbc-library-hover: color-mix(in srgb,var(--pbc-library-ink) 18%,var(--pbc-surface));
 }

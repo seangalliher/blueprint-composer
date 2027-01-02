@@ -1,8 +1,5 @@
 .pf:has(.model-desk){display:block}
 .pf nav.home-utilities button:nth-child(3){margin-top:auto}
-.pf[data-company-home=true] .home-recent{padding:18px 22px;background:linear-gradient(110deg,var(--pbc-rail),var(--pbc-rail-active));color:var(--pbc-rail-ink);border-radius:12px}
-.pf[data-company-home=true] .home-recent :is(small,span),.pf[data-company-home=true] .home-recent>svg{color:inherit}
-.pf[data-company-home=true] .home-recent .pf-link:not(.modal *){color:inherit}
 @media(max-width:960px){.pf nav.home-utilities button:nth-child(3){margin-top:0}}
 .pf .desk-tree button.scope-up:not(.modal *){color:var(--pbc-link);font-weight:600;margin-bottom:6px}
 .enterprise-inventory{overflow:auto;min-height:0;flex:1;padding:18px;display:flex;flex-direction:column;gap:10px}

@@ -1,0 +1,165 @@
+.pf .studio-home:is(.operate-desk,.operate-company) {
+  font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --pbc-rail:var(--pbc-operate-navy); --pbc-rail-ink:var(--pbc-operate-white);
+  --pbc-mint:var(--pbc-operate-mint)
+}
+.pf .operate-desk .desk-bar { min-height:54px; padding:7px 16px }
+.pf .operate-desk .desk-bar nav button:not(.modal *) { padding:5px; min-height:34px }
+.pf .operate-desk .desk-bar nav svg { width:19px; height:19px }
+.pf .operate-desk .desk-bar h1 { font-weight:600; font-size:16px; margin:0 }
+.operate-desk .op-revision { margin-left:10px; font-size:13px; color:var(--pbc-rail-ink) }
+.pf .operate-desk .company-cutaway .op-queue:not(.modal *) {
+  background:var(--pbc-operate-amber); color:var(--pbc-operate-ink); align-self:center; white-space:normal
+}
+.pf .operate-desk .desk-actions { align-items:center; gap:14px }
+.pf .operate-desk .desk-actions small { color:inherit; font-size:13px }
+.pf .operate-desk .desk-actions .desk-add:not(.modal *) { color:var(--pbc-operate-ink); background:var(--pbc-operate-mint); transition:none; min-height:34px; font:600 14px "Segoe UI",sans-serif; padding:6px 15px }
+.pf .operate-desk .desk-actions .desk-add:not(.modal *):hover { box-shadow:inset 0 0 0 2px var(--pbc-operate-ink) }
+.pf .operate-desk .desk-bar .op-stage { justify-self:center; color:var(--pbc-operate-ink); background:var(--pbc-operate-white); font-weight:600; padding:6px 16px; border-radius:7px }
+.pf .operate-desk .desk-body.studio-split { grid-template-columns:248px minmax(0,1fr) 320px }
+.pf .operate-desk .desk-body.studio-split:has(>.desk-tree[hidden]) { grid-template-columns:minmax(0,1fr) 320px }
+.pf .operate-desk .desk-body>.desk-tree { background:var(--pbc-surface); padding:12px 8px }
+.pf .operate-desk .desk-tree .model-line button:not(.modal *) { min-height:30px; font-weight:500; font-size:14px }
+.pf .operate-desk .desk-tree .model-line button[aria-current=true]:not(.modal *) { background:var(--pbc-model-root); color:var(--pbc-model-ink) }
+.pf .operate-desk .desk-canvas,.operate-company .operate-model {
+  background:linear-gradient(var(--pbc-operate-grid) 1px,transparent 1px) 0 0/32px 32px,
+    linear-gradient(90deg,var(--pbc-operate-grid) 1px,transparent 1px) 0 0/32px 32px,
+    linear-gradient(var(--pbc-operate-sky),var(--pbc-operate-ground))
+}
+.operate-desk .desk-path { background:transparent; min-height:50px; padding-inline:15px; font-size:13px }
+.pf .operate-desk .desk-canvas .company-cutaway { position:relative; padding:0 14px 12px }
+.operate-desk .company-cutaway[data-scene=model]>.pf-between small,
+.operate-desk .company-cutaway[data-scene=model]>.scene-guide,
+.operate-desk .company-cutaway[data-scene=model]>section { display:none }
+.operate-desk .company-cutaway .pf-between { order:2; align-self:center; padding:4px; background:var(--pbc-surface); border-radius:11px; box-shadow:var(--pbc-shadow) }
+.pf .operate-desk .company-cutaway .pf-between button:not(.modal *) { border:0; background:transparent }
+.pf .operate-desk .company-cutaway .pf-between button:hover:not(.modal *) { background:var(--pbc-surface-soft) }
+.operate-desk .scene-window { min-height:400px }
+.operate-desk .scene-window canvas:not([hidden]) { background:none }
+.operate-desk .desk-canvas .scene-floors { inset:19% 0 9% }
+.pf .operate-desk .scene-floors button:not(.modal *) { font-size:14px; font-weight:600; padding:9px 12px; gap:8px }
+.operate-desk .scene-floors button::after,.op-objective span::before {
+  content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--pbc-operate-mint)
+}
+.operate-desk .scene-floors button[data-late=true]::after { background:var(--pbc-operate-amber) }
+.pf .operate-desk .scene-window .op-pin:not(.modal *) {
+  position:absolute; transform:translate(-40%,-100%); min-height:36px; border:0; background:var(--pbc-operate-amber);
+  color:var(--pbc-operate-ink); font-size:14px; font-weight:600; box-shadow:var(--pbc-shadow);
+  padding:8px 12px; border-radius:10px; white-space:nowrap
+}
+.pf .operate-desk .desk-body .op-insight { padding:20px; overflow-wrap:anywhere }
+.pf .op-insight h2 { margin:0 0 12px; font:600 22px/1.2 "Segoe UI Variable Display","Segoe UI",sans-serif; letter-spacing:-.012em }
+.pf .op-insight h3 { font-size:14px; margin:22px 0 9px; font-weight:600 }
+.op-rate { display:flex; align-items:baseline; gap:8px; color:var(--pbc-text-muted) }
+.op-rate strong { font-size:38px; line-height:1.25; font-weight:600; color:var(--pbc-text) }
+.op-chart { margin:14px 0 0 }
+.pf .op-insight .op-chart svg { width:100%; height:auto; display:block }
+.op-chart text { font-size:12px; fill:var(--pbc-text) }
+.op-chart>div { display:flex; gap:4px; border-top:1px solid var(--pbc-border) }
+.pf .op-chart button:not(.modal *),.pf .op-objective:not(.modal *) {
+  border:none; background:none; min-height:32px; padding:4px; flex:1; font-weight:500; font-size:13px; color:var(--pbc-text-muted)
+}
+.pf .op-chart button:is(:hover,[aria-pressed=true]):not(.modal *),.pf .op-objective:hover:not(.modal *) {
+  background:var(--pbc-model-root); color:var(--pbc-model-ink)
+}
+.op-chart figcaption { margin-top:6px; color:var(--pbc-text-muted); font-size:13px }
+.op-bar { display:grid; grid-template-columns:1fr auto; margin:10px 0; font-size:13px; gap:4px }
+.op-bar i { grid-column:1/-1; height:7px; background:var(--pbc-operate-trend); border-radius:5px }
+.op-note { background:var(--pbc-model-root); border-radius:11px; padding:14px; margin-top:20px; color:var(--pbc-model-ink) }
+.pf .op-note p { margin:5px 0 0; line-height:1.5; color:inherit }
+.pf .op-insight .op-objective:not(.modal *) { width:100%; justify-content:space-between; text-align:left; padding:7px 0; white-space:normal; color:var(--pbc-text) }
+.op-objective span { white-space:nowrap; color:var(--pbc-text-muted) }
+.op-objective span::before { margin-right:6px; background:var(--pbc-operate-teal) }
+.pf .op-insight select { width:100%; min-width:0; margin:6px 0 18px }
+.op-quantities { display:flex; justify-content:space-between; gap:10px; margin:15px 0 }
+.op-quantities b { display:block; font-size:20px; font-weight:600 }
+.op-history { list-style:none; padding-left:12px; border-left:2px solid var(--pbc-border) }
+.op-history li { padding:7px 0; position:relative }
+.op-history li::before { content:""; position:absolute; left:-17px; top:13px; border-radius:100%; width:8px; height:8px; background:var(--pbc-operate-teal) }
+.op-history li:last-child::before { background:var(--pbc-operate-focus) }
+@media(max-width:1150px) and (min-width:901px) {
+  .pf .operate-desk .desk-body.studio-split { grid-template-columns:204px minmax(0,1fr) 285px }
+  .pf .operate-desk .desk-body .op-insight { padding:14px }
+}
+@media(max-width:900px) {
+  .pf .operate-desk .desk-bar .op-stage { display:none }
+  .pf .operate-desk .desk-bar { display:flex; flex-wrap:wrap; justify-content:space-between }
+  .pf .operate-desk .desk-bar .desk-actions { margin-left:auto }
+  .pf .operate-desk .desk-canvas .scene-window { min-height:clamp(340px,85vw,520px) }
+  .pf .operate-desk .scene-window .op-pin:not(.modal *) { font-size:12px; padding:6px; transform:translate(-70%,-100%) }
+  .pf .operate-desk .desk-canvas .scene-floors button:not(.modal *) { font-size:12px; padding:5px }
+  .op-chart { max-width:420px }
+}
+
+.pf .operate-desk .desk-canvas[data-case=true] { background:var(--pbc-operate-graph); color:var(--pbc-operate-white) }
+.pf .operate-desk .desk-canvas[data-case=true] .desk-path button:not(.modal *) { color:var(--pbc-mint) }
+.op-route {
+  overflow:auto; flex:1;
+  background:linear-gradient(var(--pbc-line) 1px,transparent 1px) 0 0/24px 24px,
+    linear-gradient(90deg,var(--pbc-line) 1px,transparent 1px) 0 0/24px 24px
+}
+.pf .op-route svg { display:block; width:100%; min-width:745px; height:auto; fill:var(--pbc-operate-lane) }
+.op-route text { fill:var(--pbc-operate-white); font-size:15px }
+.op-route .op-agent { fill:var(--pbc-mint) }
+.op-route .op-human { fill:var(--pbc-operate-amber) }
+.op-step rect { fill:var(--pbc-operate-step); stroke:var(--pbc-mint) }
+.op-step text { text-anchor:middle; font-weight:600 }
+.op-step.waiting rect { fill:var(--pbc-operate-waiting); stroke:var(--pbc-operate-amber); stroke-width:2 }
+.op-step circle { fill:var(--pbc-operate-amber) }
+.op-step .op-count { fill:var(--pbc-operate-ink) }
+@media(max-width:900px) {
+  .pf .operate-desk .desk-body.studio-split,.pf .operate-desk .desk-body.studio-split:has(>.desk-tree[hidden]) { grid-template-columns:minmax(0,1fr) }
+  .op-route { flex:none }
+  .pf .operate-desk .desk-body .desk-canvas { overflow:visible }
+}
+
+/* The scoped report stays in the canvas selection. The adjacent controls
+   keep the process and revision in view while the report scrolls. */
+.operate-company .operate-model { display:flex; flex-direction:column; min-width:0; overflow:auto }
+.operate-company .operate-model .company-cutaway { flex:1 }
+.operate-company .operate-model .scene-window canvas:not([hidden]) { background:none }
+.operate-company .stage-canvas { background:var(--pbc-surface); padding:20px; overflow:auto; border-left:1px solid var(--pbc-border) }
+.operate-company .stage-canvas .canvas-results { margin:0; border:none }
+.operate-company .stage-canvas .canvas-results header { padding:0; color:var(--pbc-text); background:none }
+.pf .operate-company .stage-canvas .canvas-results h2 { margin:0; font-size:22px; font-weight:600; line-height:1.2 }
+.operate-company .stage-canvas .canvas-results>section { margin:18px 0 }
+.operate-company .canvas-results h3 { font-size:14px; margin:10px 0 4px; color:var(--pbc-text-muted) }
+.operate-company .result-rooms { grid-template-columns:1fr }
+.operate-company .result-rooms article { padding:12px 0; border:none; border-top:1px solid var(--pbc-border); border-radius:0 }
+.operate-company .room-result,.operate-company .review-target { margin:12px 0 }
+.operate-company .stage-canvas .canvas-results.room-result { margin:0; padding:0; background:transparent }
+.operate-company .operate-model .company-cutaway>.pf-between small { display:none }
+.operate-company .operate-model .company-cutaway[data-scene=model]>.pf-between { order:2; align-self:center; padding:4px; border-radius:11px; background:var(--pbc-surface) }
+.operate-company .operate-model .company-cutaway[data-scene=model]>.scene-guide { font-size:13px; margin-bottom:6px }
+.operate-company .operate-model[data-single=true] .company-cutaway[data-scene=model]>section { display:none }
+.operate-company .stage-canvas .review-target strong { display:block; margin-top:18px; color:var(--pbc-text) }
+.operate-company .stage-canvas .review-target p { margin:6px 0 }
+.operate-company .operate-model .company-cutaway .pf-between button:not(.modal *) { background:transparent; border:none }
+.operate-company .operate-model .company-cutaway .pf-between button:hover:not(.modal *) { background:var(--pbc-surface-soft) }
+.pf .operate-company .desk-body>.operate-context { border-top:1px solid var(--pbc-border); padding:12px 20px }
+.pf .operate-company .operate-context h2 { font-size:16px; margin:0 }
+.pf .operate-company .operate-context p { margin:6px 0; font-size:14px }
+.pf .operate-company .desk-body .studio-cycle { border:none; padding:0 }
+.pf .operate-company .desk-body .studio-cycle>strong { display:none }
+@media(min-width:901px) {
+  .pf .operate-company .desk-body { grid-template-rows:auto fit-content(50vh) minmax(0,1fr) }
+  .operate-company .desk-tree,.operate-company .desk-shortcuts { grid-row:1/4; grid-column:1 }
+  .operate-company .desk-canvas { display:contents }
+  .operate-company .desk-path { grid-column:2; grid-row:1 }
+  .operate-company .operate-model { grid-column:2; grid-row:2/4 }
+  .operate-company .stage-canvas { grid-column:3; grid-row:1/3 }
+  .operate-company .operate-context { grid-column:3; grid-row:3 }
+}
+@media(max-width:900px) {
+  .operate-company .operate-model { min-height:360px }
+}
+
+.op-step.backup rect { stroke-dasharray:6 4; stroke-width:2 }
+.op-replay { width:100%; border-collapse:collapse; font-size:13px; margin-block:18px }
+.op-replay caption { text-align:left; font-size:14px; font-weight:600; padding-bottom:8px }
+.op-replay :is(th,td) { text-align:right; padding:9px 2px; border-bottom:1px solid var(--pbc-border); font-weight:400 }
+.op-replay tbody th { text-align:left }
+.op-replay tbody td:last-child { font-weight:600 }
+.operate-desk .desk-canvas[data-case=true] .desk-path { flex-wrap:wrap; gap:8px; color:var(--pbc-operate-white) }
+.pf .operate-desk .desk-canvas[data-case=true] .desk-path > span { color:var(--pbc-operate-white); background:transparent }
+.pf .operate-desk .desk-canvas[data-case=true] .desk-path button:not(.modal *) { background:transparent }
