@@ -15,10 +15,10 @@ function RoomResults({entry,trace,operate}:{entry:Entry;trace?:GoalTrace;operate
   const [now]=useState(Date.now)
   if(!journal)return <p role="status">{journal===null?'Results unavailable':'Loading results…'}</p>
   const current=goalEvidence(entry,journal,now).filter(row=>row.revisionCurrent)
-  const example=operate && current.find(row=>row.simulation)
+  const sampleCount=operate ? current.find(row=>row.simulation)?.sample.summary.count : undefined
   const rows=current.filter(row=>!row.simulation)
   return <>
-    {example && <p>Sample · {example.sample.summary.count} simulated cases · Excluded from goal reviews</p>}
+    {sampleCount!==undefined && <p>Sample · {sampleCount} simulated {sampleCount===1?'case':'cases'} · Excluded from goal reviews</p>}
     {trace?.paths.map(({objective,result})=>{
       const reports=decisionsForTarget(rows,result.id,trace.revision)
       return <div key={result.id} className="room-result">

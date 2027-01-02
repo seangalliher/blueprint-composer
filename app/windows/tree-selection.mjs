@@ -63,6 +63,27 @@ export async function verifyLargeEnterprise(browser,url){
   }
 }
 
+// A saved floor is selectable before the company has any process rooms.
+export async function verifyPlannedAreas(page,areas){
+  const tree=page.locator('.explorer-model')
+  const canvas=page.locator('.desk-canvas')
+  const details=page.getByRole('region',{name:'Selected design'})
+  for(const area of areas){
+    const row=tree.locator('[data-model-item="area:'+area+'"]')
+    await row.press('Enter')
+    await expect(row).toHaveAttribute('aria-current','true')
+    await expect(canvas).toHaveAttribute('data-focus-item','area:'+area)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(details.getByRole('heading',{level:2})).toHaveText(area)
+    await expect(details.getByRole('button',{name:'Add a process'})).toBeVisible()
+    await expect(details.getByRole('button',{name:'Review planned settings'})).toBeVisible()
+    await expect(canvas).not.toContainText('Review planned settings')
+    await expect(page.getByRole('group',{name:'Business area lifecycle'})).toBeVisible()
+  }
+  await tree.locator('[data-model-item="company"]').press('Enter')
+  await expect(page.getByRole('group',{name:'Company lifecycle'})).toBeVisible()
+}
+
 // Compare the rendered interiors to the saved model before the invoice was added.
 export async function verifySolidFloors(page,savedAreas){
   const scene=page.locator('.company-cutaway')

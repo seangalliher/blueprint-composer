@@ -1,5 +1,5 @@
 // Run after npm run build. Only a disposable local workspace is used.
-import { verifyLargeEnterprise, verifySolidFloors, verifyTree } from './tree-selection.mjs'
+import { verifyLargeEnterprise, verifyPlannedAreas, verifySolidFloors, verifyTree } from './tree-selection.mjs'
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
@@ -237,6 +237,8 @@ try {
     await expect(saved.getByRole('button',{name:/Order to cash/})).toHaveCount(0)
     if(process.argv.includes('--require-3d'))await expect(saved.locator('.finance-plot')).toHaveAttribute('data-preview','building',{timeout:15000})
     await shot('Finance-saved')
+    await verifyPlannedAreas(page,['Record to report','Source to pay'])
+    await expect(saved).toContainText('2 of 3 areas included')
     if(process.argv.includes('--require-3d')){
       await saved.getByRole('button',{name:'Show list'}).click()
       await expect(saved.locator('.finance-plot')).toHaveAttribute('data-preview','list')
