@@ -587,11 +587,11 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       const deployment = {company:{id:company.id,version:1}, environmentId:SANDBOX_ENV_ID,
         signInKey:(await h.connection.status()).signInKey,blueprintId:p.blueprintId}
       const data = {processId:p.id,processVersion:1,blueprintVersion:1}
-      const policy = async (tolerance:string,linked=true)=>{
+      const policy = async (tolerance:string,linked=true,stepId='step-4')=>{
         const view = (await api.getJson('/api/company-design/'+company.id)).json
         const current = view.current.processes[0]
         expect(current.priceRule).toBe(1)
-        const step = current.steps.find((item:{id:string})=>item.id==='step-4')
+        const step = current.steps.find((item:{id:string})=>item.id===stepId)
         const draft = {pack:'Acquisition',environment:'Dynamics 365',owner:'AP',calendar:'Fiscal',ledger:'Shared',
           country:'US',currency:'USD',policy:'Separate duties',foundation:'Map suppliers',application:'Payables',technology:'Isolate data',
           core:{entity:'TEST',environmentId:SANDBOX_ENV_ID,mode:'Existing company',structures:'',dimensions:'',matching:'',tolerance},
@@ -632,6 +632,11 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(valid.json.plan.coverage).toContainEqual(expect.objectContaining({
         id:'step-4',status:'Price rule',behavior:expect.stringContaining('1% or $100.00'),
       }))
+      await policy('1%',true,'step-1')
+      expect(await groupPolicy()).toMatchObject({blocked:true})
+      expect((await api.postJson('/api/studio/mcp/validate',data)).status).toBe(422)
+      expect((await api.postJson('/api/studio/mcp/create',{...data,confirmEnvironmentId:SANDBOX_ENV_ID,
+        confirmDisplayName:valid.json.displayName,deployment:{...deployment,ownedFieldsHash:valid.json.ownedFieldsHash}})).status).toBe(422)
       for(const value of ['2%','1% or another amount','']) {
         await policy(value)
         const comparison=await groupPolicy()

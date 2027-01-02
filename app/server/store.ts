@@ -1957,7 +1957,7 @@ export class BlueprintStore {
           latest.draft.requirements?.some(r=>!currentStep(view.current.processes,r)))
         throw new ApiError('VERSION_CONFLICT')
       const rule = checkPriceRule(local,latest.draft)
-      if (!rule?.linked || !rule.blocked || rule.points!==input.percent*100 || input.percent===local.priceRule)
+      if (!rule?.currentInvoiceStep || !rule.blocked || rule.points!==input.percent*100 || input.percent===local.priceRule)
         throw new ApiError('VERSION_CONFLICT')
 
       // Both sides must compile from the reviewed SOP. Never overwrite customized nodes.

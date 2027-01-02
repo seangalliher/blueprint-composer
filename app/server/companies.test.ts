@@ -1,3 +1,4 @@
+import { invoiceDesignCheck } from '../src/domain/invoice-design-check.js'
 import { unusedSeed } from '../src/domain/company-examples.js'
 import { generateExamples,standard } from '../src/domain/invoice-examples.js'
 import { portableTrial, readTrial } from '../src/domain/invoice-trial.js'
@@ -413,6 +414,23 @@ it('switches only an undeployed company invoice variant, retaining step links an
     }
     const initial=design('1%')
     const one={...initial,percent:1 as const}
+    const before=db.companyDesign(company.id)
+    expect(invoiceDesignCheck(before,company.id,local.id,1)).toMatchObject({
+      status:'clash',step:{id:'step-4'},percent:1,rule:{blocked:true,points:100},
+    })
+    expect(invoiceDesignCheck(before,company.id,sister.id,1)).toBeUndefined()
+    expect(invoiceDesignCheck(before,'another company',local.id,1)).toBeUndefined()
+    expect(invoiceDesignCheck(before,company.id,local.id,2)).toBeUndefined()
+    const unlinked=structuredClone(before)
+    unlinked.history[0].draft.requirements=[]
+    expect(invoiceDesignCheck(unlinked,company.id,local.id,1)).toMatchObject({
+      status:'unknown',rule:{blocked:false},percent:undefined,
+    })
+    const stale=structuredClone(before)
+    stale.history[0].draft.requirements![0].revision++
+    expect(invoiceDesignCheck(stale,company.id,local.id,1)).toMatchObject({
+      status:'unknown',rule:{blocked:true},percent:undefined,
+    })
     const trial={...initial,previous:null,retry:null,owner:'Controller',feedback:'Ask buyer to check',expected:'Buyer - verify price',action:'Request a revision'}
     expect(()=>db.saveInvoiceTrial({...trial,action:'Accept local result'})).toThrow()
     expect(()=>db.saveInvoiceTrial({...trial,process:sister.id})).toThrow()
@@ -484,6 +502,9 @@ it('switches only an undeployed company invoice variant, retaining step links an
     expect(JSON.stringify(stopped)).not.toContain('triggerBody')
     expect(db.invoiceSwitchFailures(company.id,sister.id)).toEqual([])
     const updated=db.alignInvoice(source,one)
+    expect(invoiceDesignCheck(updated,company.id,local.id,2)).toMatchObject({
+      status:'aligned',rule:{blocked:false,points:100},percent:undefined,
+    })
     const [report]=db.invoiceSwitchReports(company.id,local.id)
     expect(report).toMatchObject({suite:'invoice-tolerance/1',compiled:'invoice-branches/1',peers:1,unverified:0,changed:5,
       before:{design:1,process:1,revision:1,percent:2},after:{design:2,process:2,revision:2,percent:1}})
@@ -531,6 +552,9 @@ it('switches only an undeployed company invoice variant, retaining step links an
     const next={...design('1%'),percent:1 as const}
     db.createStudioDraft(compile(local))
     expect(db.companyDesign(company.id).priceSwitchBlocks?.[local.id]).toContain('draft history')
+    expect(invoiceDesignCheck(db.companyDesign(company.id),company.id,local.id,3)).toMatchObject({
+      status:'clash',percent:undefined,reason:expect.stringContaining('draft history'),
+    })
     expect(()=>db.alignInvoice(source,next)).toThrow()
     expect(db.getProcess(local.id)!.version).toBe(3)
     expect(db.companyDesign(company.id).history[0].version).toBe(next.version)

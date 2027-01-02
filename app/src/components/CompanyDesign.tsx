@@ -1,3 +1,4 @@
+import { saveInvoiceLimit } from '../ui/invoice-limit'
 import { CompanySnapshot } from './CompanySnapshot'
 import { fitsProposal } from '../domain/requirement-template'
 import { companyLabel } from '../domain/companies'
@@ -159,9 +160,7 @@ export function CompanyDesign({
     if(!view || busy || dirty || !latest) throw Error('Save or refresh the current design.')
     lock(true)
     try {
-      const saved = await requestJson<CompanyView>('/api/guide/company-invoice-rule',{
-        method:'POST',body:JSON.stringify({company:id,version:latest.version,fingerprint:view.fingerprint,process,percent}),
-      })
+      const saved = await saveInvoiceLimit(view,process,percent)
       set(saved)
       edit(saved.history[0].draft)
       check(false)

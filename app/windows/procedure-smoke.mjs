@@ -1,4 +1,5 @@
 // Run after npm run build. Uses a disposable workspace.
+import {openWorkspaceSection} from './workspace-section.mjs'
 import JSZip from 'jszip'
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
@@ -594,9 +595,27 @@ try {
     requirements:[{process:local.id,blueprint:local.blueprint,revision:local.revision,step:rule.id,label:rule.label,
       setting:'tolerance',reason:'Match the company price rule'}]}
   await saveLocal('company-design',{company:unit.id,previous:0,reviewed:false,fingerprint:companyPlan.fingerprint,draft:design})
+  // Keep the company selection independent of the group review below.
+  const desk=await browser.newPage({viewport:{width:1280,height:840}})
+  desk.setDefaultTimeout(5000)
+  await desk.goto('http://127.0.0.1:48968/?view=portfolio&section=Home')
+  await desk.locator('.studio-company').filter({hasText:'West operations'}).press('Enter')
+  await desk.locator('.explorer-model [data-model-item^="process:"]').first().press('Enter')
+  const inspector=desk.locator('[aria-label="Selected design"]')
+  await expect(inspector).toContainText('Finance and the workflow use different invoice limits')
+  const cycle=desk.getByRole('group',{name:'Process lifecycle',exact:true})
+  await cycle.getByRole('button',{name:'Deploy',exact:true}).press('Enter')
+  await expect(desk.getByRole('button',{name:'Create workflow',exact:true})).toBeDisabled()
+  await cycle.getByRole('button',{name:'Design',exact:true}).press('Enter')
+  await desk.getByRole('button',{name:'Review fix',exact:true}).press('Enter')
+  await expect(desk.locator('.lane-card[data-clash=true]')).toHaveAttribute('aria-pressed','true')
+  await expect(desk.getByRole('button',{name:'Save 2% revision',exact:true})).toBeVisible()
+  await inspector.getByRole('button',{name:'Cancel',exact:true}).press('Enter')
+  expect((await readLocal('company-design/'+unit.id)).history).toHaveLength(1)
+  await desk.close()
   await page.goto('http://127.0.0.1:48968/?view=portfolio')
   await field('Company').selectOption({label:'West operations · WEST'})
-  await button('Company model').click()
+  await openWorkspaceSection(page,'Company model')
   await button('Group coverage').click()
   const group=page.locator('.change-plans')
   await group.getByRole('combobox',{name:'Shared process',exact:true}).selectOption(shared.id)
@@ -840,7 +859,7 @@ try {
   await checkAccess(page,'Updated company invoice rule')
   await page.reload()
   await field('Company').selectOption({label:'West operations · WEST'})
-  await button('Company model').click()
+  await openWorkspaceSection(page,'Company model')
   await button('Business Core').click()
   await details.locator('summary').filter({hasText:'Vendor invoice exception resolution'}).first().click()
   await expect(details.getByText(/Invoice routing · 2%/)).toBeVisible()

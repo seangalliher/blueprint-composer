@@ -4,7 +4,7 @@ import type { ManagedProcess } from '../domain/process-catalog'
 type Process = Pick<ManagedProcess,'id'|'name'|'businessArea'|'blueprintId'|'workflows'>
 export type Space = {
   id:string; name:string; number:number; matched:boolean; revision?:number
-  agents:number; links:number
+  agents:number; links:number; clash?:boolean
 }
 export type Floor = { name:string; level:number; rooms:Space[]; highlighted?:boolean }
 

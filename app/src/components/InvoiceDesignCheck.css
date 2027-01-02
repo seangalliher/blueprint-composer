@@ -1,0 +1,22 @@
+.invoice-limit { display:grid; gap:12px; margin:12px 0; overflow-wrap:anywhere }
+.invoice-limit .limit-source { display:grid; gap:4px; padding:14px; border-radius:10px; background:var(--pbc-danger-soft); border-inline-start:3px solid var(--pbc-danger) }
+.invoice-limit p { margin:0 }
+.invoice-limit p svg { color:var(--pbc-danger); width:16px; height:16px; vertical-align:middle }
+.invoice-limit section { border:1px solid var(--pbc-accent); border-radius:10px; padding:12px; display:grid; gap:10px }
+.invoice-limit h3 { margin:0 }
+.company-cutaway .clash-pin {
+  position:absolute; transform:translate(-50%,-100%); display:flex; align-items:center; gap:6px;
+  pointer-events:none; white-space:nowrap; font-weight:600; padding:8px 12px;
+  color:var(--pbc-danger); background:var(--pbc-surface); border:2px solid currentColor;
+  border-radius:10px; box-shadow:var(--pbc-shadow)
+}
+.clash-pin svg { width:16px; height:16px }
+.model-desk .desk-canvas button[data-clash=true], .model-desk .limit-conflict .process-node {
+  box-shadow:0 0 0 3px var(--pbc-danger)
+}
+.pf .model-desk .lane-board button.lane-card[data-clash=true] { border:3px solid var(--pbc-danger) }
+.limit-mobile { display:none }
+@media(max-width:900px) {
+  .limit-desktop { display:none }
+  .limit-mobile { display:grid }
+}

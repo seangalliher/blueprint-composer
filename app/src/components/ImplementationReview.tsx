@@ -106,7 +106,7 @@ export function ImplementationReview({
           price.linked ? 'Linked to company setup.' : 'No tolerance requirement linked.'}</p>
         {price.points!==undefined && p.priceRule!==undefined && price.points!==p.priceRule*100 &&
           <InvoiceSimulation source={p.priceRule+'%'} draft={draft.core?.tolerance}/>}
-        {price.blocked && desired && desired!==p.priceRule && !p.drift && !p.workflows.length && (
+        {price.blocked && price.currentInvoiceStep && desired && desired!==p.priceRule && !p.drift && !p.workflows.length && (
           switchBlock ? <p>{switchBlock}</p> : align ? <details>
             <summary>Review switch to {desired}%</summary>
             <p>The price rule changes from {p.priceRule}% to {desired}%. The $100 line limit stays the same.
