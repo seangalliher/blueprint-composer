@@ -167,6 +167,21 @@ try {
     await compare()
     await expect(page.locator('.lane-card').filter({ hasText: 'Read inquiry' })).toBeVisible()
   }
+  const legacy='http://127.0.0.1:48979/?from=portfolio&view=processes'
+  const map=async()=>{
+    await expect(page.locator('.pf-map')).toBeVisible()
+    await expect(page.locator('.process-catalog-view')).toHaveCount(0)
+    await expect(button('Process catalog')).toHaveCount(0)
+  }
+  await page.goto(legacy)
+  await map()
+  const [record]=await (await page.request.get('http://127.0.0.1:48979/api/process-catalog')).json()
+  await page.goto(legacy+'&processId='+encodeURIComponent(record.id)+'&processVersion='+record.version)
+  await expect(page.locator('.pc-detail-back')).toBeVisible()
+  await expect(page.getByRole('link',{name:'Process catalog'})).toHaveCount(0)
+  await page.locator('.pc-detail-back').click()
+  await map()
+  console.log('Legacy portfolio map and pinned editor return passed')
   console.log(
     'Two catalog starters, exact draft coverage, generated steps and independent process creation passed',
   )

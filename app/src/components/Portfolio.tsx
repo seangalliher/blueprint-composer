@@ -93,7 +93,7 @@ function designKey(company:string,p:ManagedProcess,blueprints:Blueprint[]) {
 function initial(): View {
   const url = new URLSearchParams(location.search)
   const page = url.get('section') as Page
-  return { ...start, page: page==='Processes' || page==='Connections' || page==='Diagnostics' || portfolioMenu.some(item => item.page === page) ? page : 'Portfolio' }
+  return { ...start, page: page==='Business Process Catalog' || page==='Processes' || page==='Connections' || page==='Diagnostics' || portfolioMenu.some(item => item.page === page) ? page : 'Portfolio' }
 }
 function rehearsalResult() { return invoiceRehearsal(true, 10, 10) }
 
@@ -933,7 +933,7 @@ export function Portfolio() {
           <button aria-current={page==='Home' && !view.homeLibrary?'page':undefined} title="Home" onClick={()=>go({page:'Home',company:''})}><House/><span>Home</span></button>
           <button title="Enterprise" onClick={()=>go({page:'Home',company:'',enterprise:''})}><Network/><span>Enterprise</span></button>
         </>}
-        {portfolioMenu.filter(({page:name})=>name!=='Business Process Catalog' && (!companyHome || ['Blueprint library','Settings','Help & tours'].includes(name))).map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={menuLabel(name)} disabled={busy} aria-current={name === page || (inLibrary && name==='Blueprint library') || (name==='Portfolio' && page==='Processes') || (name==='Settings' && (page==='Connections'||page==='Diagnostics')) ? 'page' : undefined} onClick={event => {
+        {portfolioMenu.filter(({page:name})=>!companyHome || ['Blueprint library','Settings','Help & tours'].includes(name)).map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={menuLabel(name)} disabled={busy} aria-current={name === page || (inLibrary && name==='Blueprint library') || (name==='Portfolio' && page==='Processes') || (name==='Settings' && (page==='Connections'||page==='Diagnostics')) ? 'page' : undefined} onClick={event => {
         go({ page: name, ...(name==='Home'?{company:''}:{}), mode: 'Map' })
         if(!event.detail && name==='Blueprint library') requestAnimationFrame(()=>document.getElementById('library-heading')?.focus())
       }}><Icon/><span>{menuLabel(name)}</span></button>)}</nav>

@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { contextForView, navigationSearch, parseNavigation, resolveRevision, sameRevision, type NavigationContext } from './navigation'
+import { processMapReturn, contextForView, navigationSearch, parseNavigation, resolveRevision, sameRevision, type NavigationContext } from './navigation'
 
 describe('exact workspace navigation', () => {
+  it('returns only unscoped portfolio process links to the single workspace map', () => {
+    const base='?from=portfolio&view=processes'
+    expect(processMapReturn(base)).toBe('?view=portfolio&section=Portfolio')
+    expect(processMapReturn(base+'&theme=dark')).toBe('?view=portfolio&section=Portfolio&theme=dark')
+    for(const suffix of ['&processId=p&processVersion=2','&blueprintId=b','&view=processes','&from=portfolio','&workflowId=w','&nodeId=n']){
+      expect(processMapReturn(base+suffix)).toBeUndefined()
+    }
+    expect(processMapReturn('?view=processes')).toBeUndefined()
+  })
+
   it('starts on Home without selecting a sample, process or blueprint', () => {
     expect(parseNavigation('')).toEqual({ context: { view: 'home' } })
     expect(parseNavigation('?view=processes')).toEqual({ context: { view: 'processes' } })

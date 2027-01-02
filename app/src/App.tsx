@@ -1,6 +1,7 @@
 /* oxlint-disable react/only-export-components -- this module also exports helpers that tests and sibling views use, so Fast Refresh reloads it instead of hot-updating */
 import { useDeferredValue, useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { ArrowRight, ArrowUpRight, BookOpenText, Check, CheckCheck, ChevronRight, CircleAlert, Compass, FileCheck2, FileCode2, FileJson, FileSpreadsheet, FileStack, FileText, FlaskConical, FolderOpen, GitBranch, House, Library, Link2, ListTree, LoaderCircle, Menu, Package, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Save, Search, ShieldCheck, SlidersHorizontal, Workflow, X } from 'lucide-react'
+import { processMapReturn } from './ui/navigation'
 import { portfolioMenu, menuLabel } from './ui/portfolio-navigation'
 import { BPC_END_TO_END_AREAS, BPC_RELEASE_LABEL, COWORK_COOKBOOK_URL } from './domain/bpc-taxonomy'
 import { buildAuthoringPack, toMermaid, validateBlueprint } from './domain'
@@ -265,8 +266,15 @@ function App({ renderDecisionLab }: AppProps = {}) {
   })
   useEffect(() => { rememberWorkspace() }, [context, rememberable])
 
-  function navigate(next: NavigationContext, replace = false) {
+  function navigate(next: NavigationContext, replace = false, creatingProcess = false) {
     const search = navigationSearch(next, window.location.search)
+    const map = processMapReturn(search)
+    // Keep in-memory drafts and recovery controls mounted until resolved.
+    if (map && !creatingProcess && !catalogWorkspace.drafts.length && !dirtyIds.size &&
+        !outcomeChanges && !studioCreationRef.current?.pending && !running && !submitting) {
+      window.location.assign(map)
+      return
+    }
     if (next.view === 'demo' && contextRef.current.view !== 'demo') demoReturnContext.current = contextRef.current
     if (window.location.search !== search) window.history[replace ? 'replaceState' : 'pushState'](null, '', `${window.location.pathname}${search}`)
     contextRef.current = next
@@ -546,7 +554,7 @@ function App({ renderDecisionLab }: AppProps = {}) {
       return
     }
     setNewProcessRequest({ id: crypto.randomUUID(), blueprint })
-    navigate({ view: 'processes' })
+    navigate({ view: 'processes' }, false, true)
   }
 
   function openWorkflows(blueprint: Blueprint, process: ManagedProcess) {
