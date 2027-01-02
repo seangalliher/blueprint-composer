@@ -123,7 +123,7 @@ describe('local Express API', () => {
     expect(read).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps a single slow Finance prerequisite response open past the desktop idle limit', async () => {
+  it.each(['prerequisites', 'invoiceRecords', 'invoiceCollisions'])('keeps a slow %s response open past the desktop idle limit', async action => {
     const check = vi.fn(async () => {
       await new Promise(resolve => setTimeout(resolve, 350))
       return { state:'references' as const, observed:{ companyVisible:false, ledgerVisible:false, currency:true, calendar:true, ledger:true }, checkedAt:new Date().toISOString() }
@@ -133,7 +133,7 @@ describe('local Express API', () => {
       const { server, send, runtime } = await startTestBackend()
       server.setTimeout(100, socket => socket.destroy())
       const origin = 'http://127.0.0.1:' + runtime.configuration.port
-      const result = await send('/api/erp-mcp', 'POST', { action:'prerequisites' }, { Origin:origin })
+      const result = await send('/api/erp-mcp', 'POST', { action }, { Origin:origin })
       expect(result.status).toBe(200)
       expect(result.data).toMatchObject({ state:'references', observed:{ currency:true } })
       expect(result.headers['cache-control']).toBe('no-store')

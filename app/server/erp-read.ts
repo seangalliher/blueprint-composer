@@ -47,7 +47,7 @@ export class PrerequisiteFailure extends Error {
 // A link is never evidence of a matching record and is never opened.
 const citation=z.strictObject({Url:z.string().min(1).max(16384),Label:z.string().min(1).max(1024)})
 const rowSet=z.strictObject({Value:z.array(z.unknown()).max(1)})
-const preflightRows=rowSet.extend({DeepLinks:z.array(citation).max(1).optional()})
+const reviewRows=rowSet.extend({DeepLinks:z.array(citation).max(1).optional()})
 const tool = 'data_find_entities_sql'
 const version = '2025-06-18'
 const stringArgument = z.object({ type: z.literal('string') })
@@ -132,14 +132,14 @@ async function openConnection(target: Registration, token:string, signal:AbortSi
   mark?.('checking the read tool definition')
   z.tuple([contract]).parse(list.tools.filter(t=>t.name===tool))
   let next=3
-  const read=async (sqlExpression:string,purpose?:'prerequisites'):Promise<unknown>=>{
+  const read=async (sqlExpression:string,purpose?:'review'):Promise<unknown>=>{
     mark?.('sending the lookup')
     const result=await rpc(next++,'tools/call',{name:tool,arguments:{companyId,sqlExpression}})
     mark?.('checking the tool response')
     const reply=z.object({isError:z.literal(false).optional(),content:z.tuple([z.object({type:z.literal('text'),text:z.string()})])}).parse(result)
     mark?.('checking the result format')
     const data=z.strictObject({
-      Result:purpose==='prerequisites'?preflightRows:rowSet,
+      Result:purpose==='review'?reviewRows:rowSet,
       Success:z.literal(true).optional(),
     }).parse(JSON.parse(reply.content[0].text))
     deadline.throwIfAborted()
@@ -150,6 +150,14 @@ async function openConnection(target: Registration, token:string, signal:AbortSi
 }
 async function openReader(target:Registration, token:string, signal:AbortSignal, send:typeof fetch){
   return (await openConnection(target,token,signal,send)).read
+}
+
+// Only the optional prerequisite and invoice reviews accept query citations.
+// Keep direct visibility, comparison and setup contracts unchanged.
+async function openReviewReader(target:Registration, token:string, signal:AbortSignal, send:typeof fetch,
+  mark?:(phase:ReadPhase)=>void){
+  const {read}=await openConnection(target,token,signal,send,90000,mark)
+  return (sql:string)=>read(sql,'review')
 }
 
 export async function readVisibility(target:Registration, proposed:string, token:string, signal:AbortSignal, send=fetch) {
@@ -172,7 +180,7 @@ export async function readPrerequisites(target:Registration, selection:LedgerSco
   let phase:ReadPhase='starting the connection'
   let label:typeof prerequisites[number][2]|undefined
   try {
-    const {read}=await openConnection(target,token,signal,send,90000,value=>{phase=value})
+    const read=await openReviewReader(target,token,signal,send,value=>{phase=value})
     const results={companyVisible:false,ledgerVisible:false,currency:false,calendar:false,ledger:false}
     for(const [,key,name,table,column,field] of prerequisites){
       phase='checking the saved design'
@@ -180,7 +188,7 @@ export async function readPrerequisites(target:Registration, selection:LedgerSco
       guard()
       const value=scope[field]
       const rows=z.array(z.strictObject({[column]:z.literal(value)})).max(1).parse(
-        await read("SELECT TOP 2 "+column+" FROM "+table+" WHERE "+column+" = '"+value+"'",'prerequisites'))
+        await read("SELECT TOP 2 "+column+" FROM "+table+" WHERE "+column+" = '"+value+"'"))
       results[key]=rows.length===1
     }
     phase='checking the saved design'
@@ -209,7 +217,7 @@ export async function checkInvoiceCollisions(target:Registration, selection:Ledg
     if(!valid() || scope.environment.toLowerCase()!==target.environment.toLowerCase())throw Error()
   }
   guard()
-  const {read}=await openConnection({...target,companyId:scope.entity},token,signal,send,90000)
+  const read=await openReviewReader({...target,companyId:scope.entity},token,signal,send)
   const visible={vendor:false,order:false,invoice:false}
   for(const [key,table,field] of keys){
     guard()
@@ -234,7 +242,7 @@ export async function reviewInvoiceRecords(target:Registration, selection:Ledger
     if(!valid() || scope.environment.toLowerCase()!==target.environment.toLowerCase())throw Error()
   }
   guard()
-  const {read}=await openConnection({...target,companyId:scope.entity},token,signal,send,90000)
+  const read=await openReviewReader({...target,companyId:scope.entity},token,signal,send)
   const code=z.string().refine(v=>v.toUpperCase()===scope.entity)
   const where=" WHERE dataAreaId = '"+scope.entity+"' AND "
   async function one<T extends z.ZodType>(sql:string,row:T){
