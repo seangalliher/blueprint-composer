@@ -8,7 +8,7 @@ import type { DeviceCodeRequest, PublicClientApplication } from '@azure/msal-nod
 import { invoiceKeys, directReceipt, type DirectReceipt, registration, type Registration, type ErpResult } from '../src/domain/erp-mcp.js'
 import { ledgerScope, type LedgerScope } from '../src/domain/ledger-check.js'
 import { creationScope, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
-import { PrerequisiteFailure, FinanceReadTimeout, FinanceUnavailable, checkInvoiceCollisions, reviewInvoiceRecords, readPrerequisites, readVisibility, compareFinance, inspectCreation, inspectLedger } from './erp-read.js'
+import { UnconfirmedCreation, PrerequisiteFailure, FinanceReadTimeout, FinanceUnavailable, checkInvoiceCollisions, reviewInvoiceRecords, readPrerequisites, readVisibility, compareFinance, inspectCreation, inspectLedger } from './erp-read.js'
 
 const scope = ledgerScope.refine(s=>s.preflight || s.afterSetup)
 type Creation={
@@ -243,24 +243,26 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
         }
         if(!pending || plan.matches || plan.blockers.length || !isDeepStrictEqual(pending.record,checked.record))throw Error()
         const entry:Attempt={selection,host:job.target.host,tenant:job.target.tenantId,started:new Date().toISOString(),state:'pending'}
-        let reserved=false, acknowledged=false
+        let reserved=false, received=false, acknowledged=false
         try{
           await checked.submit(()=>{
             if(!valid(job) || !permitted() || pending.expires<=Date.now())throw Error()
             operation.save(entry)
             reserved=true
           })
+          received=true
           operation.save({...entry,state:'acknowledged'})
           acknowledged=true
           if(await checked.observe()!=='same' || !valid(job))throw Error()
           operation.save({...entry,state:'confirmed'})
           end(job)
           return {state:'created',entity:selection.entity,ledger}
-        }catch{
+        }catch(error){
           end(job)
           if(acknowledged)return stopped('Finance acknowledged the submission. Inspect again to verify it without resubmitting.')
           if(reserved){
-            try{operation.save({...entry,state:'uncertain'})}catch{ /* The durable reservation remains. */ }
+            const failure=received?'receipt':error instanceof UnconfirmedCreation?error.failure:undefined
+            try{operation.save({...entry,state:'uncertain',failure})}catch{ /* The durable reservation remains. */ }
             return stopped('Submission is unconfirmed. Inspect Finance again. Another submission is blocked.')
           }
           return stopped('No request submitted. Check the saved design, permission and earlier attempts.')

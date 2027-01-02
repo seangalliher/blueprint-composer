@@ -2,7 +2,7 @@ import { invoiceFixture } from '../src/domain/invoice-fixture.js'
 import { z } from 'zod'
 import { ledgerTools,ledgerReplies,fillLedger,ledgerRecord } from './ledger-form.js'
 import { invoiceKeys, type RecordReview, type InvoiceKeys, registration, type Registration } from '../src/domain/erp-mcp.js'
-import { creationScope, recordFields, companyRecord, type CreationScope } from '../src/domain/finance-creation.js'
+import { creationScope, recordFields, companyRecord, type CreationScope, type CreationFailure } from '../src/domain/finance-creation.js'
 import { ledgerScope, prerequisites, type LedgerScope } from '../src/domain/ledger-check.js'
 
 export class FinanceReadTimeout extends Error {}
@@ -114,10 +114,10 @@ async function openConnection(target: Registration, token:string, signal:AbortSi
   const {host,companyId} = registration.parse(target)
   let session: string | null = null
   const deadline = AbortSignal.any([signal,AbortSignal.timeout(budget)])
-  async function rpc(id:number, method:string, params:object) {
-    deadline.throwIfAborted()
+  async function rpc(id:number, method:string, params:object, requestSignal=deadline) {
+    requestSignal.throwIfAborted()
     const response = await send('https://'+host+'/mcp',{
-      method:'POST', redirect:'error', signal:deadline,
+      method:'POST', redirect:'error', signal:requestSignal,
       headers:{
         Authorization:'Bearer '+token, 'Content-Type':'application/json', Accept:'application/json, text/event-stream',
         ...(session ? {'mcp-session-id':session} : {}), ...(id===1 ? {} : {'MCP-Protocol-Version':version}),
@@ -393,6 +393,30 @@ const createContract=z.object({
   annotations:z.object({readOnlyHint:z.literal(false).optional()}).optional(),
 })
 
+export class UnconfirmedCreation extends Error {
+  constructor(readonly failure:CreationFailure){super()}
+}
+const acknowledgement=z.strictObject({SessionId:z.guid().optional(),Success:z.literal(true).optional(),Result:z.strictObject({
+  SuccessCount:z.literal(1),Errors:z.array(z.unknown()).max(0).optional(),
+  DeepLinks:z.array(citation).max(1).optional(),
+})})
+function verifyCreationReply(result:unknown){
+  if(z.object({isError:z.literal(true)}).safeParse(result).success)throw new UnconfirmedCreation('tool')
+  let raw:unknown
+  try{raw=toolText(result)}catch{throw new UnconfirmedCreation('response')}
+  const parsed=acknowledgement.safeParse(raw)
+  if(parsed.success)return
+  const {path:[outer,inner],code}=parsed.error.issues[0]
+  if(outer==='Success')throw new UnconfirmedCreation('success')
+  if(outer==='SessionId')throw new UnconfirmedCreation('session')
+  if(outer==='Result'){
+    if(inner==='SuccessCount')throw new UnconfirmedCreation('count')
+    if(inner==='Errors')throw new UnconfirmedCreation('errors')
+    if(inner==='DeepLinks')throw new UnconfirmedCreation('citations')
+  }
+  throw new UnconfirmedCreation(code==='unrecognized_keys'?'metadata':'response')
+}
+
 export async function inspectCreation(target:Registration,selected:CreationScope,profile:unknown,token:string,
   signal:AbortSignal,valid:()=>boolean,send=fetch){
   const scope=creationScope.parse(selected)
@@ -409,14 +433,17 @@ export async function inspectCreation(target:Registration,selected:CreationScope
   const projection=keys.join(', ')
   async function observe(){
     guard()
+    const lookup=used?await openReader(target,token,signal,send):read
+    guard()
     const rows=z.array(z.record(z.string(),z.string().nullable())).max(1).parse(
-      await read("SELECT TOP 2 "+projection+" FROM LegalEntities WHERE LegalEntityId = '"+scope.entity+"'"))
+      await lookup("SELECT TOP 2 "+projection+" FROM LegalEntities WHERE LegalEntityId = '"+scope.entity+"'"))
     guard()
     const row=rows[0]
     if(!row)return 'unseen'
     if(row.LegalEntityId!==scope.entity || Object.keys(row).some(k=>!keys.includes(k)))throw Error()
     return keys.every(key=>row[key]===(key==='AddressCountryRegionISOCode'?scope.country:record[key]))?'same':'different'
   }
+  let used=false
   const found=await observe()
   if(found==='different')blockers.push('An entity exists with different or incomplete details. Review it before continuing.')
   if(found==='unseen'){
@@ -440,21 +467,27 @@ export async function inspectCreation(target:Registration,selected:CreationScope
   }
   guard()
   const allowed=found==='unseen' && !blockers.length
-  let used=false
   async function submit(reserve:()=>void){
     guard()
     deadline.throwIfAborted()
     if(used || !allowed)throw Error()
     used=true
     reserve()
-    const result=await rpc(next(),'tools/call',{name:createTool,arguments:{
-      odataPath:'LegalEntities',entityDefinitionsJson:JSON.stringify([record]),
-    }})
-    z.strictObject({SessionId:z.guid().optional(),Success:z.literal(true).optional(),Result:z.strictObject({
-      SuccessCount:z.literal(1),Errors:z.array(z.unknown()).max(0).optional(),
-      DeepLinks:z.array(citation).max(1).optional(),
-    })}).parse(toolText(result))
-    guard()
+    // Keep preflight short. Its remaining time must not cut off the one write.
+    const limit=AbortSignal.any([signal,AbortSignal.timeout(90000)])
+    let result:unknown
+    try{
+      result=await rpc(next(),'tools/call',{name:createTool,arguments:{
+        odataPath:'LegalEntities',entityDefinitionsJson:JSON.stringify([record]),
+      }},limit)
+      limit.throwIfAborted()
+    }catch(error){
+      if(signal.aborted)throw new UnconfirmedCreation('scope')
+      if(limit.aborted)throw new UnconfirmedCreation('timeout')
+      throw new UnconfirmedCreation(error instanceof z.ZodError || error instanceof SyntaxError?'protocol':'transport')
+    }
+    verifyCreationReply(result)
+    try{guard()}catch{throw new UnconfirmedCreation('scope')}
   }
   return {record:{...record},blockers,matches:found==='same',submit,observe}
 }
