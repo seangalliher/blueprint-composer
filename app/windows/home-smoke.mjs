@@ -134,6 +134,47 @@ try {
   if(process.argv.includes('--starter')){
     await expect(page.getByRole('heading',{name:'What kind of company are you designing?'})).toBeVisible()
     await expect(button('Expand navigation')).toBeVisible()
+    const writes=[]
+    const track=request=>{
+      // The GLB loader uses blob URLs for textures embedded in the bundled model.
+      const url=new URL(request.url())
+      if(request.method()!=='GET' || url.origin!==new URL(page.url()).origin || url.pathname.startsWith('/api/')){
+        writes.push([request.method(),url.protocol,url.pathname.split('/')[1]])
+      }
+    }
+    page.on('request',track)
+    await button('Explore Summit Pumps').click()
+    const example=page.locator('.operate-desk')
+    await expect(example.getByText('Sample data')).toBeVisible()
+    await expect(example.locator('h2')).toHaveText('Accounts payable is missing its goal')
+    await expect(example.locator('figcaption')).toContainText('198 of 228')
+    if(process.argv.includes('--require-3d')){
+      await expect(example.locator('canvas')).toHaveAttribute('data-interiors','summit',{timeout:15000})
+      await expect(button('7 waiting for approval')).toBeVisible()
+    }
+    await shot('Operate-Summit')
+    await button('Dec 7').click()
+    await expect(example.locator('figcaption')).toContainText('47 of 58')
+    await button('Follow a case').click()
+    await expect(example.locator('h2')).toHaveText('Cedar Bay Castings has waited 27 hours')
+    await expect(item('queue')).toHaveAttribute('aria-current','true')
+    await shot('Operate-hold')
+    await field('Open invoice').selectOption('1')
+    await expect(example.locator('h2')).toContainText('Harlan Fasteners')
+    await expect(example.locator('.op-route')).not.toContainText('second delivery')
+    await button('Back to building').click()
+    await expect(example.locator('figcaption')).toContainText('47 of 58')
+    await button('All four weeks').click()
+    await button('Hide model explorer').click()
+    await page.keyboard.press('Control+k')
+    await expect(field('Find in this company')).toBeFocused()
+    await field('Find in this company').fill('Receiv')
+    await item('Receiving').click()
+    await expect(example.locator('h2')).toHaveText('Receiving is on track')
+    await button('Exit sample').click()
+    page.off('request',track)
+    expect(writes).toEqual([])
+    await expect(page.getByRole('heading',{name:'What kind of company are you designing?'})).toBeVisible()
     await button('Expand navigation').press('Enter')
     await expect(button('Collapse navigation')).toBeFocused()
     const cards=page.locator('.gallery-options img')

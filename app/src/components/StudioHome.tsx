@@ -15,7 +15,7 @@ import type { Starter } from '../domain/industry-starters'
 import { CompanyDesign } from './CompanyDesign'
 import type { CompanyView } from '../domain/company-design'
 import { requestJson } from '../ui/workbench'
-import { useEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint, BootstrapData } from '../domain/contracts'
 import { templateLayers } from '../domain/template-layers'
@@ -75,6 +75,8 @@ function Building() {
   </svg>
 }
 
+const SummitOperate=lazy(()=>import('./SummitOperate'))
+
 export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHomeList,panel,outcomes,previewIndustry,scope:homeScope,groups:homeGroups,chooseScope,recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,up,workspace,showLayer,phase,simulate,diagram,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:ScopeProps & {
   panel?:ReactNode
   outcomes:(p:ManagedProcess,b:Blueprint)=>ReactNode
@@ -120,6 +122,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
   sample:boolean
   blocked:boolean
 }) {
+  const [summit,showSummit]=useState(false)
   const [result,inspectResult]=useState<string>()
   const [term,search]=useState('')
   const [reveal,revealItem]=useState(0)
@@ -194,11 +197,14 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
   if(sample) return <section className="studio-home"><h1>Northwind</h1><p>Explore the sample organization without changing your companies.</p>
     <button onClick={visit}>Start guided tour</button><button onClick={()=>go('Company model')}>Explore company model</button></section>
   const browse=<button onClick={()=>go('Blueprint library')}><Boxes/>All library designs</button>
+  if(summit && !company && !library)return <Suspense fallback="Opening Summit Pumps…"><SummitOperate leave={()=>showSummit(false)}/></Suspense>
+  const operatingExample=<button onClick={()=>showSummit(true)}><Building2/>Explore Summit Pumps</button>
   const newWork=<div className="home-other" role="group" aria-label="More ways to start">
     <button className="pf-link" onClick={()=>go('Portfolio')}>Review process portfolio <ArrowRight/></button>
     {guide}
     <button className="pf-link" onClick={()=>go('Business Process Catalog')}><BookOpen/>Browse catalog</button>
     <button className="pf-link" onClick={()=>go('Blueprint library')}><Boxes/>Explore blueprints</button>
+    {operatingExample}
     <button className="pf-link" onClick={visit}><Compass/>Take a guided tour</button>
   </div>
   if (!company && !library) {
@@ -266,6 +272,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
       <button onClick={()=>navigate('',true)}>Review shared work <ArrowRight/></button>
     </section>}
     {!query && (companies.length ? newWork : <div className="home-links">
+      {operatingExample}
       <button onClick={visit}><Compass/>Take a guided tour</button>
       <button onClick={()=>go('Blueprint library')}><Boxes/>Explore blueprints</button>
       <button onClick={()=>go('Business Process Catalog')}><BookOpen/>Browse catalog</button>
