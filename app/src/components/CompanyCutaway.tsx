@@ -214,6 +214,8 @@ export function CompanyCutaway({operating,compact,showPlanned,company,angles,ove
         Showing {rooms.size} of {visible.length} matching rooms in 3D. All matches are listed below.
       </small>}
     </div>}
+    {summit && operating?.waiting && (!model || !furnished || !queued) &&
+      <button className="op-queue" onClick={operating.follow}><Clock/>{operating.room} · {operating.waiting} waiting for approval</button>}
     <div className="scene-window" hidden={!model}>
       <canvas ref={canvas} aria-hidden="true"/>
       {model && furnished && queued && operating?.waiting && <button className="op-pin"

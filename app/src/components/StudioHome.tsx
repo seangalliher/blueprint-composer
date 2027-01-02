@@ -25,6 +25,7 @@ import { ProcessStages, ProcessLifecycle, type Stage } from './ProcessLifecycle'
 import { CompanyGoals } from './CompanyGoals'
 import { Comparison } from './WhatIf'
 import { StageCanvas } from './StageCanvas'
+import './Operate.css'
 import { PerformanceCanvas } from './PerformanceCanvas'
 import { useCompanyGoals } from './useCompanyGoals'
 import { traceGoals } from '../domain/goal-trace'
@@ -561,6 +562,13 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
   const lifecycle=!tool && layer==='Processes' && !object && !!org &&
     (!!(current && design) || picked.key==='company' || picked.key.startsWith('area:') || picked.key==='processes')
   const stageView=lifecycle && stage!=='Design' && !seePlan
+  const operating=stageView && stage==='Operate'
+  const operatingRooms=areaFocus ? local.filter(p=>p.businessArea===areaFocus) : local
+  function inspectOperatingFloor(area:string){
+    search('')
+    update({item:area?'area:'+area:'company',lens:'All'})
+    navigate(company,false,'',false,'Operate')
+  }
   const inspecting=!!canInspect && !!workflow
   function selectForStage(id:string){
     if(id===current?.id)return
@@ -588,7 +596,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
   })
   const linked=scope.reduce((total,p)=>total+p.workflows.length,0)
   const steps=scope.reduce((total,p)=>total+(blueprints.find(b=>b.id===p.blueprintId)?.nodes.filter(n=>n.kind==='agent').length??0),0)
-  return <div className="studio-home model-desk">
+  return <div className={'studio-home model-desk'+(operating?' operate-company':'')}>
     {setup && <CompanyDesign key={company} financeStart={setup} refresh={refresh} id={company} close={()=>setSetup(undefined)} open={id=>{setSetup(undefined);select(id)}}/>}
     <div className="desk-bar">
       <nav aria-label="Workspace">
@@ -604,6 +612,9 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
         inspectorRef.current?.scrollTo({top:0})
       }}/>}
       <div className="desk-actions"><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
+        {operating && (current || operatingRooms.length ?
+          <button className="desk-add" onClick={()=>showLayer('Strategy')}>Review goals <ArrowRight/></button> :
+          <button className="desk-add" onClick={()=>go('Business Process Catalog',areaFocus)}>Add a process <ArrowRight/></button>)}
       </div>
     </div>
     <div className="studio-split desk-body" data-layer={layer}>
@@ -637,6 +648,17 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
             {object && <><ChevronRight/><span>{object.title}</span></>}
             {!current && !object && picked.key!=='company' && picked.title!==floor && <><ChevronRight/><span>{picked.title}</span></>}
           </div>
+          {operating && <div className="operate-model" data-single={!!current && operatingRooms.length===1}>
+            <h2 className="sr-only">Business areas and processes</h2>
+            {current && showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={current.id}
+                choose={selectForStage} failed={handoffs.failed}/> :
+              areas.length ? <CompanyCutaway compact showPlanned company={company} angles={angles} overlay={roomLayer('All')}
+                counts={new Map()} routes={[]} shared={false} area={areaFocus} highlight={current?.businessArea}
+                focusAreas={!operatingRooms.length ? areaFocus?[areaFocus]:areas : undefined}
+                areas={areas} local={local} visible={operatingRooms} designs={blueprints}
+                selected={current?.id} inspect={inspectOperatingFloor} select={selectForStage}/> :
+              <div className="desk-empty"><Building/></div>}
+          </div>}
           {stageView && <div className="stage-canvas" data-stage-content={stage}>
             {stage==='Operate' ?
               <PerformanceCanvas company={org} goals={goals} local={local} blueprints={blueprints} areas={areas}
@@ -647,7 +669,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
               : <StageCanvas stage={stage} current={current} blueprints={blueprints} select={selectForStage}
                   processes={current?[current]:local.filter(p=>!areaFocus || p.businessArea===areaFocus)}/>}
           </div>}
-          {stageView && !(current && (showMap || stage==='Build')) ? null : plan?.revision && !context && !focusAreas && picked.key!=='processes' && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
+          {stageView && (operating || !(current && (showMap || stage==='Build'))) ? null : plan?.revision && !context && !focusAreas && picked.key!=='processes' && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
             <>
               {!local.length && <div className="desk-modes" role="group" aria-label="Company design view">
                 <button aria-pressed={!seePlan} onClick={()=>reviewPlan(false)}><Box/>Building</button>
@@ -722,7 +744,16 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
             <div className="pf-actions">{guide}<button onClick={()=>go('Business Process Catalog')}>Browse catalog</button></div>
           </div>}
         </div>
-        {extra || (areaFocus && !floor)?<section className="desk-overview" aria-label="Selected design">
+        {operating ? <section className="operate-context" ref={inspectorRef} aria-label="Selected design">
+          <h2>{picked.title}</h2>
+          {current && design ? <>
+            <p>{current.ownerRole} · Blueprint v{design.version}</p>
+            <ProcessLifecycle key={current.id} stage="Operate" process={current} design={design}
+              company={company} blocked={blocked} open={open} build={()=>build(current)} simulate={null}/>
+          </> : <p role="status">{operatingRooms.length
+            ? 'Choose a process to review its workflow and outcomes.'
+            : 'Add a process to start tracking outcomes.'}</p>}
+        </section> : extra || (areaFocus && !floor)?<section className="desk-overview" aria-label="Selected design">
           <strong>{companyName}</strong><h2>{picked.title}</h2>
           {emptyArea && <>
             <p>No processes yet. Choose a process from the Business Process Catalog to review for {companyName}.</p>

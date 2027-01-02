@@ -5,7 +5,6 @@ import type {ModelItem} from '../ui/model-item'
 import {ModelBranch} from './ModelBranch'
 import {CompanyCutaway} from './CompanyCutaway'
 import {roomLayer} from '../ui/room-layer'
-import './Operate.css'
 
 const company='Summit Pumps'
 const areas=summitAreas.map(a=>a.name)
@@ -128,7 +127,7 @@ export default function SummitOperate({leave}:{leave:()=>void}){
   const [invoice,setInvoice]=useState<number>()
   const [collapsed,collapse]=useState(()=>window.innerWidth<901)
   const [query,filter]=useState('')
-  const [revision,reveal]=useState(0)
+  const [revealCount,reveal]=useState(0)
   const input=useRef<HTMLInputElement>(null)
   const angles=useRef(new Map<string,number>())
   const details=useRef<HTMLElement>(null)
@@ -149,6 +148,11 @@ export default function SummitOperate({leave}:{leave:()=>void}){
   }
   const jump=(name:string)=>choose({key:areas.includes(name)?'area:'+name:name,title:name})
   const follow=()=>choose(queue)
+  function backToRoom(){
+    setInvoice(undefined)
+    reveal(n=>n+1)
+    details.current?.scrollTo(0,0)
+  }
   useEffect(()=>{
     function keyboard(e:KeyboardEvent){
       if((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k'){
@@ -156,7 +160,7 @@ export default function SummitOperate({leave}:{leave:()=>void}){
         collapse(false)
         requestAnimationFrame(()=>input.current?.focus())
       }
-      if(e.key==='Escape')setInvoice(undefined)
+      if(e.key==='Escape')backToRoom()
     }
     window.addEventListener('keydown',keyboard)
     return ()=>window.removeEventListener('keydown',keyboard)
@@ -168,11 +172,11 @@ export default function SummitOperate({leave}:{leave:()=>void}){
           {collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}
         </button>
         <button onClick={leave} aria-label="Home"><House/></button>
-        <h1>{company}</h1>
+        <h1>{company}</h1><small className="op-revision">Version 2</small>
       </nav>
       <div className="op-stage">Operate</div>
       <div className="desk-actions"><small>Sample data</small>
-        {following?<button className="desk-add" onClick={()=>setInvoice(undefined)}><ArrowLeft/>Back to building</button>:
+        {following?<button className="desk-add" onClick={backToRoom}><ArrowLeft/>Back to building</button>:
           invoiceView?<button className="desk-add" onClick={follow}>Follow a case<ArrowRight/></button>:
           <button className="desk-add" onClick={()=>jump(invoiceRoom)}>Review late cases<ArrowRight/></button>}
       </div>
@@ -181,7 +185,7 @@ export default function SummitOperate({leave}:{leave:()=>void}){
       <section className="desk-tree" aria-label="Model explorer" hidden={collapsed}>
         <div className="explorer-search"><Search/><input type="search" ref={input} aria-label="Find in this company" placeholder="Find in this company" value={query} onChange={e=>filter(e.target.value)}/><kbd>Ctrl K</kbd></div>
         <div className="explorer-scroll"><div className="desk-layers explorer-model">
-          {rooms.map(node=><ModelBranch key={node.key} node={node} active={active.key} reveal={revision} choose={choose} searching={!!query}/>)}
+          {rooms.map(node=><ModelBranch key={node.key} node={node} active={active.key} reveal={revealCount} choose={choose} searching={!!query}/>)}
           {!rooms.length && <p>No matches</p>}
         </div></div>
         <footer><button onClick={leave}><House/>Exit sample</button></footer>
@@ -190,6 +194,7 @@ export default function SummitOperate({leave}:{leave:()=>void}){
         <div className="desk-path"><button onClick={()=>choose(tree[0])}>{company}</button>
           {following?' / Finance / '+invoiceRoom+' / '+approvalQueue[invoice][0]:active.key!==company?' / '+active.title:''}
         </div>
+        {!following && <h2 className="sr-only">Business areas and processes</h2>}
         {following?<CaseRoute index={invoice}/>:<CompanyCutaway compact company="summit-operating" areas={areas}
           angles={angles} operating={{summit:true,waiting:approvalQueue.length,room:invoiceRoom,follow}}
           overlay={roomLayer('All')} counts={new Map()} routes={[]} shared={false} area="" highlight={floor??'Finance'}
