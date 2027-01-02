@@ -24,6 +24,12 @@ export class PrerequisiteFailure extends Error {
   }
 }
 
+// Data tools can return Result.DeepLinks even for an empty filtered list.
+// Validate only the documented metadata and discard it at this boundary.
+// A link is never evidence of a matching record and is never opened.
+const citation=z.strictObject({Url:z.string().min(1).max(16384),Label:z.string().min(1).max(1024)})
+const rowSet=z.strictObject({Value:z.array(z.unknown()).max(1)})
+const preflightRows=rowSet.extend({DeepLinks:z.array(citation).max(1).optional()})
 const tool = 'data_find_entities_sql'
 const version = '2025-06-18'
 const stringArgument = z.object({ type: z.literal('string') })
@@ -108,14 +114,14 @@ async function openConnection(target: Registration, token:string, signal:AbortSi
   mark?.('checking the read tool definition')
   z.tuple([contract]).parse(list.tools.filter(t=>t.name===tool))
   let next=3
-  const read=async (sqlExpression:string):Promise<unknown>=>{
+  const read=async (sqlExpression:string,purpose?:'prerequisites'):Promise<unknown>=>{
     mark?.('sending the lookup')
     const result=await rpc(next++,'tools/call',{name:tool,arguments:{companyId,sqlExpression}})
     mark?.('checking the tool response')
     const reply=z.object({isError:z.literal(false).optional(),content:z.tuple([z.object({type:z.literal('text'),text:z.string()})])}).parse(result)
     mark?.('checking the result format')
     const data=z.strictObject({
-      Result:z.strictObject({Value:z.array(z.unknown()).max(1)}),
+      Result:purpose==='prerequisites'?preflightRows:rowSet,
       Success:z.literal(true).optional(),
     }).parse(JSON.parse(reply.content[0].text))
     deadline.throwIfAborted()
@@ -156,7 +162,7 @@ export async function readPrerequisites(target:Registration, selection:LedgerSco
       guard()
       const value=scope[field]
       const rows=z.array(z.strictObject({[column]:z.literal(value)})).max(1).parse(
-        await read("SELECT TOP 2 "+column+" FROM "+table+" WHERE "+column+" = '"+value+"'"))
+        await read("SELECT TOP 2 "+column+" FROM "+table+" WHERE "+column+" = '"+value+"'",'prerequisites'))
       results[key]=rows.length===1
     }
     phase='checking the saved design'
