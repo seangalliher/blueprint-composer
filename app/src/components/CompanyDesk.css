@@ -255,6 +255,7 @@
 .pf .model-line{display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center}
 .pf .desk-tree .model-line button:not(.modal *){padding:6px 4px;font-size:13px;gap:5px;line-height:1.35;min-width:0;min-height:34px}
 .pf .model-line span{text-align:left;overflow-wrap:anywhere}
+.pf .model-line :is([data-model-item="invoice"],[data-model-item="type:Workflows"]) small{white-space:nowrap;flex:none}
 .pf .model-line button svg{width:16px;flex:none}
 .pf .desk-tree .model-line .model-arrow:not(.modal *){justify-content:center;padding:0}
 .pf .desk-tree .model-line button[aria-current=true]:not(.modal *){background:var(--pbc-accent-soft);color:var(--pbc-link);box-shadow:inset 3px 0 var(--pbc-link);font-weight:650}

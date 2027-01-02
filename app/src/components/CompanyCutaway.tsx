@@ -245,9 +245,8 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
     </div>}
     {floors.map(floor=>{
       const rooms=floor.rooms.filter(room=>room.matched)
-      if(showPlanned && !floor.rooms.length)return <section key={floor.name} aria-label={floor.name}>
-        <h3>Floor {floor.level} · {floor.name} · No processes yet</h3>
-        <button onClick={()=>inspect(floor.name)}>Review planned settings</button>
+      if(!model && showPlanned && !floor.rooms.length)return <section key={floor.name} aria-label={floor.name}>
+        <button onClick={()=>inspect(floor.name)}>Floor {floor.level} · {floor.name} · No processes yet</button>
       </section>
       if(!rooms.length)return null
       return <section key={floor.name} aria-label={floor.name}>

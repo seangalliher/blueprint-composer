@@ -1,4 +1,5 @@
 import { handoffDescription,validUse,type AssetList } from './existing-assets.js'
+import { missingOwner } from './control-changes.js'
 import { starts } from './workflow-start.js'
 import { studioWorkflowIdentity, type WorkflowLink, type ManagedProcess } from './process-catalog.js'
 import type { Blueprint } from './contracts'
@@ -26,6 +27,7 @@ export type TreeEntry = {
   valid: boolean
   companyId: string
   name: string
+  reviewer?: string
   existing?:LocalLink[]
   collection?: Collection
   links: { type: string; asset: { name: string }; step: string }[]
@@ -178,6 +180,8 @@ export function indexObjects(entries: TreeEntry[], company: string) {
         ? entry.s.assignments.map((a) => [a.stepId, a])
         : [],
     )
+    // A process-level reviewer cannot identify different approvers on multiple steps.
+    const soleApproval=b?.nodes.filter(n=>n.kind==='approval').length===1
     for (const node of b?.nodes ?? []) {
       const a = assignments.get(node.id)
       if (node.kind === 'agent') {
@@ -188,6 +192,10 @@ export function indexObjects(entries: TreeEntry[], company: string) {
           })
       }
       if (a?.owner || node.kind === 'approval') {
+        const lane=node.lane.trim()
+        const role=missingOwner(lane) || /^(human )?approval$/i.test(lane) || lane===node.label ? undefined : lane
+        const reviewer=soleApproval && !missingOwner(entry.reviewer??'') ? entry.reviewer?.trim() : undefined
+        const designed=collection?.assets.workflow.reviewStep===node.id ? collection.assets.workflow.reviewer : undefined
         add(
           [
             'role',
@@ -199,7 +207,7 @@ export function indexObjects(entries: TreeEntry[], company: string) {
             entry.valid ? entry.s?.version : null,
           ],
           node.kind === 'agent' ? 'Agent owner' : 'Responsibility',
-          a?.owner || node.label,
+          a?.owner || role || reviewer || designed || 'Unassigned reviewer',
           { step: node.id, detail: node.kind === 'agent' ? node.label : a?.contribution || node.label },
         )
       }

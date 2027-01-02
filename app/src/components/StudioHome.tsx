@@ -30,7 +30,7 @@ import { traceGoals } from '../domain/goal-trace'
 import { companyIndex } from '../ui/company-index'
 import { ModelBranch } from './ModelBranch'
 import {findItem,type ModelItem} from '../ui/model-item'
-import { types } from '../ui/room-layer'
+import { types, workflowCount } from '../ui/room-layer'
 import { matchingObjects } from '../domain/object-tree'
 import { ObjectInspector, RoomContents, XRay, type DirectoryChoice } from './CompanyDirectory'
 import { roomLayer } from '../ui/room-layer'
@@ -288,7 +288,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
     if(path==='Order to cash'){overview();reviewPlan(true)}
     else setSetup(path==='Record to report'?'ledger':{key:'payables'})
   }
-  const index=companyIndex(org,local,blueprints,plans,origins,assets.items)
+  const index=companyIndex(org,local,blueprints,plans,adoptions,origins,assets.items)
   const allObjects=[...index.objects.values()]
   const object=activeKey.startsWith('object:')?index.objects.get(activeKey.slice(7)):undefined
   const matchesProcess=(p:ManagedProcess)=>matches(p.name+' '+p.businessArea+' '+p.ownerRole)
@@ -468,11 +468,14 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   })
   const directories:ModelItem[]=types.flatMap(([title,key,icon])=>{
     if(key==='All')return []
-    const children=matchingObjects(objects,key).map(item=>({key:'object:'+item.id,title:item.title}))
-    return [{key:'type:'+key,title,icon,children,note:String(children.length),
+    const items=matchingObjects(objects,key)
+    const children=items.map(item=>({key:'object:'+item.id,title:item.title}))
+    return [{key:'type:'+key,title,icon,children,note:key==='Workflows'?workflowCount(items):String(children.length),
       rooms:[...roomObjects(objects,key).keys()],
       details:key==='People'?<button onClick={()=>showLayer('People and tools')}>People and tools</button>:
-        key==='Workflows'?<button onClick={()=>go('Workflows')}>Review workflows</button>:
+        key==='Workflows'?<>
+          <p>Workflow designs describe the work. The inventory lists saved links to workflows in Copilot Studio.</p>
+          <button onClick={()=>go('Workflows')}>Review workflows</button></>:
         key==='Agents'?<button onClick={()=>go('Agents')}>Review agent steps</button>:
         !children.length?<p role="status">{term?'No matching '+title.toLowerCase()+' in this search.':'No '+title.toLowerCase()+' linked to a process in this company yet.'}</p>:null}]
   })
@@ -553,10 +556,6 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   }
   const areaList=focusAreas??(floor?[floor]:areas)
   const showPlanned=!!focusAreas || (!!current || !picked.rooms?.length) && !floor && !object && !term && mode.lens==='All'
-  const inspectArea=(area:string)=>{
-    if(!groups.includes(area))return inspectSettings(area)
-    overview(area)
-  }
   function goalAt(id:string){
     setManualView(false)
     requestAnimationFrame(()=>{
@@ -689,11 +688,11 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
               : showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={focusedRoom} choose={select} failed={handoffs.failed}/>
               : spatial ? <CompanyCutaway company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
                 (!rehearsal.active || rehearsal.leg?.id===l.id) &&
-                (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} highlight={areaFocus} focusAreas={focusAreas} local={local} designs={blueprints} areas={areas} showPlanned={showPlanned} visible={scopedMatches} selected={focusedRoom} select={select} inspect={inspectArea}/>
+                (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} highlight={areaFocus} focusAreas={focusAreas} local={local} designs={blueprints} areas={areas} showPlanned={showPlanned} visible={scopedMatches} selected={focusedRoom} select={select} inspect={overview}/>
               : <div className="desk-plan">{areaList.map(area=>{
                 const inArea=scopedMatches.filter(p=>p.businessArea===area)
-                if(showPlanned && !groups.includes(area))return <section key={area}><h3>{area} · No processes yet</h3>
-                  <button onClick={()=>inspectSettings(area)}><Building2/>Review planned settings</button></section>
+                if(showPlanned && !groups.includes(area))return <section key={area}>
+                  <button aria-pressed={areaFocus===area} onClick={()=>overview(area)}><Layers/>{area} · No processes yet</button></section>
                 return inArea.length>0 && <section key={area}><h3>{area}</h3>{inArea.map(p=>
                   <button key={p.id} aria-pressed={p.id===focusedRoom} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{p.ownerRole}{counts.has(p.id) && <b> · {overlay.name} · {counts.get(p.id)}</b>}</small></span></button>)}</section>
               })}</div>}
@@ -713,13 +712,14 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
             <button className="pf-primary" onClick={()=>go('Business Process Catalog',areaFocus)}>Add a process <ArrowRight/></button>
           </>}
           {picked.details}
+          {emptyArea && <button onClick={()=>inspectSettings(areaFocus)}>Review planned settings</button>}
           {picked.key!=='company' && picked.children?.map(node=><button key={node.key} onClick={()=>choose(node)}>{node.title}<ArrowRight/></button>)}
           {picked.rooms?.map(id=>local.find(p=>p.id===id)).map(p=>p && <button key={p.id} onClick={()=>select(p.id)}>{p.name}<ArrowRight/></button>)}
           {picked.key==='performance' && !local.length && <p>No results yet</p>}
         </section>:object?<ObjectInspector item={object} select={select} step={(p,id)=>open(p,'Blueprint',id)}/>:selection?inspector:<section className="desk-overview" aria-label="Selected design">
           <strong>{floor?'Business area':org?.entity?'Legal entity · '+org.entity:'Company · Local model'}</strong>
           <h2>{floor || companyName}</h2>
-          {floor && planned.some(path=>path===floor) && <button onClick={()=>inspectSettings(floor)}>Review area settings</button>}
+          {floor && planned.some(path=>path===floor) && <button onClick={()=>inspectSettings(floor)}>Review planned settings</button>}
           {local.length>0 && planned.length>0 && <button onClick={()=>{overview();reviewPlan(!seePlan)}}>{seePlan?'Show processes':'Finance configuration'}</button>}
           {planned.length>0 && !floor && !local.length && <p>Local company design · {planned.length} planned paths</p>}
           {foundation && planned.length>0 && !local.length ? <>
@@ -739,7 +739,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
           </div>}
           {local.length>0 && <><h3>{floor?'Processes':'Business areas'}</h3>
             {floor?scopedMatches.map(p=><button key={p.id} onClick={()=>select(p.id)}><Network/>{p.name}<ArrowRight/></button>):
-              areas.filter(a=>showPlanned || scopedMatches.some(p=>p.businessArea===a)).map(a=><button key={a} onClick={()=>inspectArea(a)}><Layers/>{a}{!groups.includes(a) && " · No processes yet"}<ArrowRight/></button>)}</>}
+              areas.filter(a=>showPlanned || scopedMatches.some(p=>p.businessArea===a)).map(a=><button key={a} onClick={()=>overview(a)}><Layers/>{a}{!groups.includes(a) && " · No processes yet"}<ArrowRight/></button>)}</>}
           {mode.lens!=='All' && <p role="status">{scopedMatches.length} of {scope.length} processes match X-Ray.</p>}
           <h3>Business direction</h3>
           <button onClick={()=>showLayer('Strategy')}><Target/>View company strategy <ArrowRight/></button>

@@ -117,7 +117,9 @@ export function CompanyModel({
             : undefined))
       const links = collection ? assetLinks(collection) : []
       const existing=lookup(p,b,org)
+      const reviewer=a?.blueprintId===p.blueprintId ? a.reviewer : undefined
       const terms = [
+        reviewer,
         ...existing.map(x=>x.title+' '+x.detail),
         ...links.map((l) => l.asset.name),
         ...p.workflows.map((w) => w.name + workflowNotes(w, b)),
@@ -143,7 +145,7 @@ export function CompanyModel({
         b,
         s,
         valid,
-        existing,terms,
+        existing,terms,reviewer,
         collection,
         links,
         name,
