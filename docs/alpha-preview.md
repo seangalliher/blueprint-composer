@@ -4,6 +4,8 @@
 
 ### Review a Finance foundation locally
 
+For initial ledger setup, Composer verifies the company on Finance form responses, checks that the four lookups are editable and uses only rows in the requested lookup grid. If Finance returns a locked form or a different session, stop and inspect the attempt before taking any further action.
+
 On desktop, use **Collapse navigation** beside the Company Composer name to make room for your model. **Expand navigation** restores the labels. This preference lasts until you reload the app.
 
 With no saved company, Home opens the blueprint picker directly. Expand the navigation rail for full labels. After your first save, Home shows your companies and recent work. Choose **Explore blueprints** and **Company blueprints and shared processes** there to reopen the picker. Optionally describe your activities to get a local keyword suggestion. For example, assembling parts suggests discrete manufacturing, while reselling finished products suggests wholesale distribution. Pick a card to override the suggestion. **Reset selection** follows the description again. The three industry examples preview local process templates and do not configure Finance. You can also create a company without a template.

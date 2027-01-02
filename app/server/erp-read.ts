@@ -1,6 +1,6 @@
 import { invoiceFixture } from '../src/domain/invoice-fixture.js'
 import { z } from 'zod'
-import { ledgerTools,formResult,fillLedger,ledgerRecord } from './ledger-form.js'
+import { ledgerTools,ledgerReplies,fillLedger,ledgerRecord } from './ledger-form.js'
 import { invoiceKeys, type RecordReview, type InvoiceKeys, registration, type Registration } from '../src/domain/erp-mcp.js'
 import { creationScope, recordFields, companyRecord, type CreationScope } from '../src/domain/finance-creation.js'
 import { ledgerScope, prerequisites, type LedgerScope } from '../src/domain/ledger-check.js'
@@ -498,11 +498,12 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
     if(!rowType || used || found!=='unseen' || blockers.length)throw Error()
     used=true
     reserve()
+    const formResult=ledgerReplies(scope.entity)
     await fillLedger(scope,async(name,args)=>{
       guard()
       const result=await session.rpc(session.next(),'tools/call',{name,arguments:args})
       guard()
-      return formResult(result)
+      return formResult(name,result)
     },async()=>{
       if(await identity.observe()!=='same' || await observe()!=='unseen')throw Error()
     },rowType)
