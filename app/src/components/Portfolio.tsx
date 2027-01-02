@@ -300,7 +300,7 @@ export function Portfolio() {
       const unchanged=view.homeRevision===revisionKey(p)
       if(!unchanged) rememberTrace(undefined)
       if(!unchanged) focus(old=>({...old,[p.id]:{}}))
-      const returnToObject=unchanged && directoryChoice?.company===companyOf(p) && directoryChoice.byType && directoryChoice.item.startsWith('object:')
+      const returnToObject=unchanged && directoryChoice?.company===companyOf(p) && directoryChoice.item.startsWith('object:')
       go({page:'Home',company:companyOf(p)==='shared'?view.homeTarget:companyOf(p),homeLibrary:companyOf(p)==='shared',homeProcess:returnToObject?'':p.id,libraryOrigin:view.libraryOrigin,
         stage:unchanged?view.stage:'Design',layer:unchanged?view.layer:'Processes'},unchanged && modelVisit?'return':undefined)
       if(!unchanged) feedback('This design changed. Review the current revision before continuing.')
