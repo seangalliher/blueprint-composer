@@ -7,6 +7,10 @@
 .pf .operate-desk .desk-bar nav button:not(.modal *) { padding:5px; min-height:34px }
 .pf .operate-desk .desk-bar nav svg { width:19px; height:19px }
 .pf .operate-desk .desk-bar h1 { font-weight:600; font-size:16px; margin:0 }
+.operate-desk .op-revision { margin-left:10px; font-size:13px; color:var(--pbc-rail-ink) }
+.pf .operate-desk .company-cutaway .op-queue:not(.modal *) {
+  background:var(--pbc-operate-amber); color:var(--pbc-operate-ink); align-self:center; white-space:normal
+}
 .pf .operate-desk .desk-actions { align-items:center; gap:14px }
 .pf .operate-desk .desk-actions small { color:inherit; font-size:13px }
 .pf .operate-desk .desk-actions .desk-add:not(.modal *) { min-height:34px; font:600 14px "Segoe UI",sans-serif; padding:6px 15px }

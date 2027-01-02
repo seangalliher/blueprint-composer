@@ -649,6 +649,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
             {!current && !object && picked.key!=='company' && picked.title!==floor && <><ChevronRight/><span>{picked.title}</span></>}
           </div>
           {operating && <div className="operate-model" data-single={!!current && operatingRooms.length===1}>
+            <h2 className="sr-only">Business areas and processes</h2>
             {current && showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={current.id}
                 choose={selectForStage} failed={handoffs.failed}/> :
               areas.length ? <CompanyCutaway compact showPlanned company={company} angles={angles} overlay={roomLayer('All')}
