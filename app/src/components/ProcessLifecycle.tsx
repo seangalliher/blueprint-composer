@@ -9,8 +9,8 @@ const stageName=(stage:Stage)=>stage==='Build'?'Deploy':stage
 const stages=['Design','Simulate','Build','Operate','Improve'] as const
 export type Stage=typeof stages[number]
 
-export function ProcessStages({stage,change}:{stage:Stage; change:(stage:Stage)=>void}) {
-  return <div role="group" aria-label="Process lifecycle" className="process-stages">
+export function ProcessStages({scope,stage,change}:{scope:'Company'|'Business area'|'Process';stage:Stage; change:(stage:Stage)=>void}) {
+  return <div role="group" aria-label={scope+' lifecycle'} className="process-stages">
     {stages.map(s=><button key={s} aria-pressed={s===stage} onClick={()=>change(s)}>{stageName(s)}</button>)}
   </div>
 }

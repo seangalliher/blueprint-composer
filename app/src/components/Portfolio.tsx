@@ -875,7 +875,7 @@ export function Portfolio() {
             }} previewIndustry={showLibraryView} scope={homeScope} groups={homeGroups}
             chooseScope={(scope,groups)=>{scopeTo(scope);if(groups)setGroups(groups)}} recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([deskCompany,view.homeLibrary,!!view.returning,page==='Home'])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={deskCompany} library={view.homeLibrary} selection={selectedRoom}
-            layer={view.layer} stage={view.stage} simulate={compare}
+            layer={view.layer} stage={view.stage} simulate={invoiceComparison}
             diagram={(p,b)=><ProcessDiagram key={revisionKey(p)} blueprint={b} trail={trail(p)}
               collection={data.origins?.[b.id]?.collection} workflows={p.workflows} cadence={cadence}/>}
             build={p=>{open(p,'Workflows');setDraft(1)}}
@@ -897,10 +897,10 @@ export function Portfolio() {
                 trail(p).update({step,flow:false,lens:undefined})
                 open(p,'Blueprint',undefined,source)
               }}/>}
-            navigate={(company,homeLibrary=false,homeProcess='',fromTree=false)=>{
+            navigate={(company,homeLibrary=false,homeProcess='',fromTree=false,stage='Design')=>{
               if(!view.company && !view.homeLibrary && company)chooseDirectory(undefined)
               if(view.homeLibrary && company && !homeLibrary && !homeProcess && !fromTree) return returnToCompany(company)
-              go({page:'Home',company,homeLibrary,homeProcess,
+              go({page:'Home',company,homeLibrary,homeProcess,stage,
                 libraryOrigin:homeLibrary && company===view.company?view.libraryOrigin??browseFromCompany():undefined})
             }}
             tools={(intent,focus)=><Companies key={[intent,focus?.id,view.company].join('/')} intent={intent} focus={focus}

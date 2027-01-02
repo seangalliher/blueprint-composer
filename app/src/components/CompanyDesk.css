@@ -201,7 +201,7 @@
 }
 .pf .desk-bar nav button[aria-controls=company-explorer]:not(.modal *){padding:6px;flex-shrink:0}
 .pf .desk-bar>.process-stages{display:flex;justify-content:center;flex-wrap:wrap;gap:2px;padding:3px;background:var(--pbc-rail-active);border-radius:10px}
-.pf .desk-bar .process-stages button:not(.modal *){padding:6px 10px;min-height:34px;border:none;font-size:14px;font-weight:550}
+.pf .desk-bar .process-stages button:not(.modal *){transition:none;padding:6px 10px;min-height:34px;border:none;font-size:14px;font-weight:550}
 .pf .desk-bar .process-stages button[aria-pressed=true]:not(.modal *){background:var(--pbc-surface);color:var(--pbc-text)}
 .pf .desk-bar:has(.process-stages) input[type=search]{min-width:0;width:100%}
 .pf .desk-body .studio-cycle>strong{display:block;color:var(--pbc-text-muted);font-size:13px;margin-bottom:8px}
@@ -306,3 +306,11 @@
 .room-result [data-result]{border-left:4px solid var(--pbc-border-strong);padding-left:10px;margin-top:12px}
 .room-result [data-result="Target met"]{border-color:var(--pbc-success)}
 .room-result [data-result="Target missed"]{border-color:var(--pbc-warning)}
+
+.stage-canvas{flex:none;min-width:0}
+.stage-canvas .room-result [data-result]{padding:10px;border-radius:6px}
+.stage-canvas [data-result="Target met"] strong{color:var(--pbc-success)}
+.stage-canvas [data-result="Target missed"] strong{color:var(--pbc-warning)}
+.stage-canvas article:has([data-result="Target met"]):not(:has([data-result]:not([data-result="Target met"]))){border-top:4px solid var(--pbc-success)}
+.stage-canvas article:has([data-result="Target missed"]){border-top:4px solid var(--pbc-warning)}
+.stage-canvas .room-result small{display:block}

@@ -21,7 +21,10 @@ export function WhatIf(scope:Scope) {
   </>
 }
 
-function Comparison({p,b,company,companyId,close}:Scope & {close:()=>void}) {
+export function Comparison({p,b,company,companyId,close,inspector}:Scope & (
+  {close:()=>void;inspector?:never} | {inspector:HTMLElement|null;close?:never}
+)) {
+  const [after,pick]=useState(2)
   const id=useId()
   const [trace,view]=useState(false)
   const [visited,visit]=useState(false)
@@ -44,15 +47,53 @@ function Comparison({p,b,company,companyId,close}:Scope & {close:()=>void}) {
       </label>)}
     </details>
   }
-  return <Modal title="What if?" titleId={id} className="what-if" onClose={close} onKeyDown={e=>e.stopPropagation()}>
+  const controls=(
+      <div className="wi-controls">
+        {group('Current work',['cases','routine','share','work'],true)}
+        {group('Earlier checks',['prevent','check','rules'])}
+        {group('AI assistance',['eligible','success','review','price','fixed','setup'])}
+        {group('Staff cost',['rate'])}
+        <button className="wi-reset" onClick={()=>{set(illustrative);edit(new Set())}}>Reset examples</button>
+      </div>
+  )
+  const slider=result && (
+        <div className="wi-slider">
+          <label htmlFor={id+'-cash'}>How much released time reduces spending? <strong>{a.cash}%</strong></label>
+          <input id={id+'-cash'} type="range" min="0" max="100" value={a.cash} onChange={e=>{set({...a,cash:Number(e.target.value)});edit(new Set(edited).add('cash'))}}/>
+          <small>{edited.has('cash')?'Your estimate':'Example'} · {cashRange(a)}</small>
+        </div>
+  )
+  const content=<>
     <small>{company} · {p.name} · Blueprint v{b.version}</small>
-    <h3>{p.outcome.description}</h3>
+    {close ? <h3>{p.outcome.description}</h3> : <h2>What changes each month?</h2>}
     <div className="wi-view">
       <button aria-pressed={!trace} onClick={()=>view(false)}>Monthly comparison</button>
       <button aria-pressed={trace} disabled={!result} onClick={()=>{visit(true);view(true)}}>Trace a case</button>
     </div>
-    {visited&&<div hidden={!trace}><CaseWalk b={b} a={result?a:illustrative}/></div>}
-    <div hidden={trace}>
+    {visited&&<div hidden={!trace || !result}><CaseWalk b={b} a={result?a:illustrative}/></div>}
+    <div hidden={trace && !!result}>
+    {!close && result && <div className="wi-compare">
+      <label>Compare today with
+        <select value={after} onChange={e=>pick(Number(e.target.value))}>
+          {result.options.map((option,i)=>i>0 && <option key={option.name} value={i}>{option.name}</option>)}
+        </select>
+      </label>
+      <small>Monthly estimates · {edited.size?'Includes your assumptions':'Example assumptions'} · No measured results</small>
+      <div className="wi-pair">
+        {[result.options[0],result.options[after]].map((o,i)=><article key={o.name}>
+          <strong>{i?'After':'Before'} · {o.name}</strong>
+          <b>{number(o.hours)} h</b>
+          <div className="wi-bar"><i style={{width:o.hours/max*100+'%'}}/></div>
+          <span>{money(o.cost)} per case</span>
+          <small>{money(o.spend)} recurring spend</small>
+        </article>)}
+      </div>
+      <div className="wi-delta" role="status">
+        <span>Staff capacity <b>{number(Math.abs(result.options[after].released))} h {result.options[after].released<0?'added work':'freed'}</b></span>
+        <span>Monthly cash change <b>{money(result.options[after].savings)}</b></span>
+      </div>
+      <small>Positive means savings. Negative means extra spending. One-time setup is included in the annual figures below.</small>
+    </div>}
     <p>Compare ways to handle exceptions. All figures start as examples. {companyId?'Save a scenario to keep your estimates.':'Sample changes last until you close this window.'}</p>
     {companyId&&<ComparisonHistory draft={{model:1,companyId,processId:p.id,processVersion:p.version,
       blueprintId:b.id,blueprintVersion:b.version,estimates:a,edited:[...edited]}}
@@ -63,25 +104,16 @@ function Comparison({p,b,company,companyId,close}:Scope & {close:()=>void}) {
       {!findings.length&&<p>No matching steps. Locate the source of investigations before using this comparison.</p>}
       {findings.map(({n,kind,reason})=><div key={n.id}><strong>{kind} · {n.label}</strong><small>{n.lane}</small><p>{reason}</p></div>)}
     </details>
-    <div className="wi-grid">
-      <div className="wi-controls">
-        {group('Current work',['cases','routine','share','work'],true)}
-        {group('Earlier checks',['prevent','check','rules'])}
-        {group('AI assistance',['eligible','success','review','price','fixed','setup'])}
-        {group('Staff cost',['rate'])}
-        <button className="wi-reset" onClick={()=>{set(illustrative);edit(new Set())}}>Reset examples</button>
-      </div>
+    <div className={close?'wi-grid':'wi-all-options'}>
+      {!close && result && <h3>All options · First-year comparison</h3>}
+      {close && controls}
       {!result?<p role="alert">Correct the highlighted assumptions to see the comparison.</p>:<div>
         <div className="wi-note" role="status">
           <strong>{money(result.incremental)} · first-year cash difference</strong>
           <div>{result.bestAI.name} versus {result.bestPlain.name}. {result.incremental>0?'AI leads on estimated cash.':result.incremental<0?'The option without AI costs less.':'The two options break even.'}</div>
           <small>{result.payback===null?'No monthly cash advantage for AI.':'AI setup recovered in '+number(result.payback)+' months.'} {a.cash===0?'Released time counts as capacity only.':''}</small>
         </div>
-        <div className="wi-slider">
-          <label htmlFor={id+'-cash'}>How much released time reduces spending? <strong>{a.cash}%</strong></label>
-          <input id={id+'-cash'} type="range" min="0" max="100" value={a.cash} onChange={e=>{set({...a,cash:Number(e.target.value)});edit(new Set(edited).add('cash'))}}/>
-          <small>{edited.has('cash')?'Your estimate':'Example'} · {cashRange(a)}</small>
-        </div>
+        {close && slider}
         <details className="wi-budget">
           <summary>What can we afford per AI attempt?</summary>
           <p>First-year break-even against {result.bestPlain.name}. Includes reviews, rejected briefs, monthly overhead and setup spread over 12 months.</p>
@@ -110,5 +142,14 @@ function Comparison({p,b,company,companyId,close}:Scope & {close:()=>void}) {
       </div>}
     </div>
     </div>
-  </Modal>
+  </>
+  if(close)return <Modal title="What if?" titleId={id} className="what-if" onClose={close} onKeyDown={e=>e.stopPropagation()}>{content}</Modal>
+  return <section aria-label="Process simulation" className="what-if canvas-simulation">
+    {inspector && createPortal(<div className="what-if wi-assumptions">
+      <h3>Assumptions</h3>
+      {controls}
+      {slider}
+    </div>,inspector)}
+    {content}
+  </section>
 }

@@ -10,30 +10,36 @@ import { useReports } from './useReports'
 
 type Entry={companyId:string;p:ManagedProcess;b?:Blueprint}
 
-function RoomResults({entry,trace}:{entry:Entry;trace:GoalTrace}){
+function RoomResults({entry,trace,operate}:{entry:Entry;trace?:GoalTrace;operate:boolean}){
   const journal=useReports(entry.p.id)
   const [now]=useState(Date.now)
   if(!journal)return <p role="status">{journal===null?'Results unavailable':'Loading results…'}</p>
-  const rows=goalEvidence(entry,journal,now).filter(row=>!row.simulation && row.revisionCurrent)
-  return trace.paths.map(({objective,result})=>{
-    const reports=decisionsForTarget(rows,result.id,trace.revision)
-    return <div key={result.id} className="room-result">
-      <strong>{objective.name}</strong>
-      <p>{result.metric} · Target {result.target} · {result.period}</p>
-      {!reports.length && <span>No results yet</span>}
-      {reports.map(({review,context,index})=>{
-        const status=roomResult(review,context==='Scope confirmed at review')
-        return <div key={index} data-result={status??'Unconfirmed'}>
-          <strong>{status??context}</strong>
-          <p>Operator report · {review.start} – {review.end}</p>
-          {status && <span>{review.unit} · {review.reading?.toFixed(2)}</span>}
-        </div>
-      })}
-    </div>
-  })
+  const current=goalEvidence(entry,journal,now).filter(row=>row.revisionCurrent)
+  const example=operate && current.find(row=>row.simulation)
+  const rows=current.filter(row=>!row.simulation)
+  return <>
+    {example && <p>Sample · {example.sample.summary.count} simulated cases · Excluded from goal reviews</p>}
+    {trace?.paths.map(({objective,result})=>{
+      const reports=decisionsForTarget(rows,result.id,trace.revision)
+      return <div key={result.id} className="room-result">
+        <strong>{objective.name}</strong>
+        <p>{result.metric} · Target {result.target} · {result.period}</p>
+        {!reports.length && <span>No results yet</span>}
+        {reports.map(({review,context,index})=>{
+          const status=roomResult(review,context==='Scope confirmed at review')
+          return <div key={index} data-result={status??'Unconfirmed'}>
+            <strong>{status??context}</strong>
+            <p>Operator report · {review.start} – {review.end}</p>
+            {status && <span>{review.unit} · {review.reading?.toFixed(2)}</span>}
+          </div>
+        })}
+      </div>
+    })}
+  </>
 }
 
-export function PerformanceCanvas({company,goals,local,blueprints,areas,select}:{
+export function PerformanceCanvas({company,goals,local,blueprints,areas,select,scope}:{
+  scope?:{area:string;process?:string}
   company:Company;goals:ReturnType<typeof useCompanyGoals>;local:ManagedProcess[]
   blueprints:Blueprint[];areas:string[];select:(id:string)=>void
 }){
@@ -41,22 +47,26 @@ export function PerformanceCanvas({company,goals,local,blueprints,areas,select}:
   if(goals.model===undefined)return <p role="status">Loading company goals…</p>
   const entries=local.map(p=>({companyId:company.id,p,b:blueprints.find(b=>b.id===p.blueprintId)}))
   const traces=traceGoals(company,goals.model,entries)
-  const linked=[...traces.values()].some(trace=>trace.paths.length)
+  const matches=({p}:Entry)=>scope?.process ? p.id===scope.process : !scope?.area || p.businessArea===scope.area
+  const linked=entries.some(entry=>matches(entry) && traces.get(entry.p.id)?.paths.length)
   return <section className="canvas-results" aria-label="Performance by business area">
-    <header><small>Company goal reviews</small>
+    <header><small>{scope?'Operate · ':''}Company goal reviews</small>
       <h2>{linked?'Results by process':'No results yet'}</h2>
-      <p>{linked?'Each room compares reviewed cases with its goal. Simulations are excluded.'
+      <p>{!entries.some(matches)?'No processes yet. Results need a process and a linked key result.':linked?'Each room compares reviewed cases with its goal. Simulations are excluded.'
         :'A process needs a current link to a key result before a review can appear here.'}</p>
     </header>
     {areas.map((area,i)=>{
       const rooms=entries.filter(entry=>entry.p.businessArea===area)
-      return rooms.length>0 && <section key={area}>
+      return rooms.some(matches) && <section key={area}>
         <h3>Floor {i+1} · {area}</h3>
         <div className="result-rooms">{rooms.map((entry,j)=>{
+          if(!matches(entry))return null
           const trace=traces.get(entry.p.id)
           return <article key={entry.p.id}>
-            <button onClick={()=>select(entry.p.id)}>Room {j+1} · {entry.p.name}</button>
-            {trace?.paths.length ? <RoomResults entry={entry} trace={trace}/> :
+            {scope?.process ? <strong>Room {j+1} · {entry.p.name}</strong> :
+              <button onClick={()=>select(entry.p.id)}>Room {j+1} · {entry.p.name}</button>}
+            {(!!trace?.paths.length || !!scope) && <RoomResults entry={entry} trace={trace} operate={!!scope}/>}
+            {!trace?.paths.length &&
               <p>{trace?.outdated?'Review changed process link':'No linked key result'} · {entry.p.outcome.metric}</p>}
           </article>
         })}</div>
