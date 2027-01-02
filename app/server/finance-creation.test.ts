@@ -36,15 +36,32 @@ function fixture(mode='ok',initial?:Attempt){
     const tools=[{name:'data_find_entities_sql',inputSchema:{type:'object',properties:{companyId:string,sqlExpression:string}}}]
     const response=(result:object)=>Response.json({jsonrpc:'2.0',id,result})
     if(id===1)return response({protocolVersion:'2025-06-18',capabilities:{tools:{}}})
-    if(id===2)return response({tools:mode==='unsupported'?tools:[...tools,{name:'data_create_entities',
+    const flag={type:'boolean'}
+    const metadata={name:'data_get_entity_metadata',inputSchema:{type:'object',properties:{
+      entitySetName:string,includeKeys:flag,includeFieldConstraints:flag,
+    }}}
+    if(id===2)return response({tools:mode==='unsupported'?tools:[...tools,...(mode==='no metadata'?[]:[metadata]),{name:'data_create_entities',
       inputSchema:{type:'object',properties:{odataPath:string,entityDefinitionsJson:string}}}]})
     const reply=(Result:object)=>response({content:[{type:'text',text:JSON.stringify({Result})}]})
+    if(params.name==='data_get_entity_metadata'){
+      expect(params.arguments).toEqual({entitySetName:'LegalEntities',includeKeys:true,includeFieldConstraints:true})
+      const Fields=Object.fromEntries(Object.keys(companyRecord(scope,profile)).map(k=>[k,
+        k==='LegalEntityId'?{Type:'String',IsReadOnly:true,IsEditableOnCreate:mode!=='locked',MaxLength:4}
+          :{Type:'String',MaxLength:mode==='short'||(mode==='changed'&&reads>5)?1:250}]))
+      return reply({Name:'LegalEntity',RootTableIsGlobal:true,Keys:{Primary:[mode==='wrong key'?'Other':'LegalEntityId']},Fields})
+    }
     if(params.name==='data_create_entities'){
       writes++
       expect(saved?.state).toBe('pending')
       expect(params.arguments).toEqual({odataPath:'LegalEntities',entityDefinitionsJson:JSON.stringify([companyRecord(scope,profile)])})
       seen=true
       if(mode==='lost')throw Error()
+      if(mode.startsWith('metadata'))return response({content:[{type:'text',text:JSON.stringify({
+        SessionId:mode==='metadata invalid'?'invalid':randomUUID(),
+        Result:{SuccessCount:mode==='metadata count'?0:1,Errors:mode==='metadata error'?['failed']:[],
+          DeepLinks:[{Url:'https://example.invalid',Label:'Example'}]},
+        ...(mode==='metadata warning'?{Warning:'partial'}:{}),
+      })}]})
       return reply({SuccessCount:1,Errors:[]})
     }
     expect(params.name).toBe('data_find_entities_sql')
@@ -129,7 +146,17 @@ it.each(['ok','lost','drift'])('reserves, submits once and checks the result · 
   expect((await f.preview()).approval).toBeUndefined()
   expect(f.state().writes).toBe(1)
 })
-it.each(['existing','different','orphan','missing','unsupported','no permission'])('cannot offer submit · %s',async mode=>{
+it.each(['metadata','metadata count','metadata error','metadata warning','metadata invalid'])('requires a full acknowledgement despite citations · %s',async mode=>{
+  const f=fixture(mode)
+  f.permit()
+  const {approval,id}=await f.preview()
+  const result=await f.run({action:'create',approval,id,code:scope.entity,ownerConfirmed:true})
+  expect(result.state).toBe(mode==='metadata'?'created':'stopped')
+  expect(f.state().saved?.state).toBe(mode==='metadata'?'confirmed':'uncertain')
+  expect((await f.preview()).approval).toBeUndefined()
+  expect(f.state().writes).toBe(1)
+})
+it.each(['existing','different','orphan','missing','unsupported','no permission','no metadata','locked','short','wrong key'])('cannot offer submit · %s',async mode=>{
   const f=fixture(mode)
   f.permit(mode!=='no permission')
   const result=await f.preview()
@@ -137,7 +164,7 @@ it.each(['existing','different','orphan','missing','unsupported','no permission'
   expect(result.plan.matches).toBe(mode==='existing')
   expect(f.state().writes).toBe(0)
 })
-it.each(['race','revoked','wrong code','wrong approval','no owner'])('stops before write · %s',async mode=>{
+it.each(['changed','race','revoked','wrong code','wrong approval','no owner'])('stops before write · %s',async mode=>{
   const f=fixture(mode)
   f.permit()
   const {approval,id}=await f.preview()
