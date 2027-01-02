@@ -1224,6 +1224,7 @@ try {
   await expect(page.locator('.stage-canvas .room-result')).toContainText('No results yet')
   await expect(desk.locator('.operate-model .company-cutaway')).toBeVisible()
   await expect(desk.locator('.stage-canvas h2')).toHaveText('No results yet')
+  await expect(desk.locator('.reviewed-room')).toHaveCount(0)
   await expect(desk.locator('.stage-canvas')).not.toContainText('Summit Pumps')
   await expect(button('Review goals')).toBeVisible()
   if(process.argv.includes('--require-3d'))await expect(desk.locator('.operate-model canvas')).toHaveAttribute('data-interiors','summit',{timeout:15000})

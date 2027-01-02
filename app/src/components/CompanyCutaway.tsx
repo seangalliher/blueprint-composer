@@ -1,5 +1,5 @@
 import { useState, useRef, useMemo, useEffect, useLayoutEffect, type RefObject } from 'react'
-import {Clock} from 'lucide-react'
+import {CircleAlert,CircleCheck,Clock} from 'lucide-react'
 import {routeCurve,visiblePins} from '../ui/room-projection'
 import { companyFloors, sceneWindow, type Space } from '../ui/company-floors'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -84,8 +84,9 @@ function Transfer({leg,d}:{leg:Leg;d:string}){
   return <circle className="route-transfer" ref={dot} r="8" data-paused-fraction={leg.since===undefined?leg.elapsed/leg.duration:undefined}/>
 }
 
-export function CompanyCutaway({operating,compact,showPlanned,company,angles,overlay,counts,routes,leg,shared,area,highlight,focusAreas,areas,local,visible,designs,selected,select,inspect}:{
+export function CompanyCutaway({period,operating,compact,showPlanned,company,angles,overlay,counts,routes,leg,shared,area,highlight,focusAreas,areas,local,visible,designs,selected,select,inspect}:{
   compact?:boolean
+  period?:{missed:boolean;end:string}
   operating?:{summit?:boolean; missed?:boolean; waiting?:number; room?:string; follow?:()=>void}
   showPlanned?:boolean
   company:string
@@ -192,7 +193,9 @@ export function CompanyCutaway({operating,compact,showPlanned,company,angles,ove
   })
   const pins=anchors.filter(p=>counts.has(p.id) && rooms.has(p.id))
   const center=pins.reduce((a,p)=>({x:a.x+p.x/pins.length,y:a.y+p.y/pins.length}),{x:0,y:0})
-  const badge=(id:string)=>counts.has(id)?name+' · '+counts.get(id):undefined
+  const verdict=period && (period.missed?'Target missed':'Target met')
+  const reviewed=period && selected && rooms.has(selected) && anchors.find(point=>point.id===selected)
+  const badge=(id:string)=>id===selected && verdict ? verdict : counts.has(id)?name+' · '+counts.get(id):undefined
   const queued=operating?.room && anchors.find(point=>point.id===operating.room)
   return <div className="company-cutaway" data-operating={!!operating} data-scene={mode} data-large={large && model}>
     <div className="pf-between"><small>Floor = business area · Room = business process</small>
@@ -218,6 +221,10 @@ export function CompanyCutaway({operating,compact,showPlanned,company,angles,ove
       <button className="op-queue" onClick={operating.follow}><Clock/>{operating.room} · {operating.waiting} waiting for approval</button>}
     <div className="scene-window" hidden={!model}>
       <canvas ref={canvas} aria-hidden="true"/>
+      {model && reviewed && period && <span className="reviewed-room" data-missed={period.missed}
+        style={{left:reviewed.x,top:reviewed.y}} aria-hidden="true">
+        {period.missed?<CircleAlert/>:<CircleCheck/>}{verdict}
+      </span>}
       {model && furnished && queued && operating?.waiting && <button className="op-pin"
         style={{left:queued.x,top:queued.y}} onClick={operating.follow}>
         <Clock/>{operating.waiting} waiting for approval</button>}

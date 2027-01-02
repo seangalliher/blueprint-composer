@@ -648,22 +648,23 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
             {object && <><ChevronRight/><span>{object.title}</span></>}
             {!current && !object && picked.key!=='company' && picked.title!==floor && <><ChevronRight/><span>{picked.title}</span></>}
           </div>
-          {operating && <div className="operate-model" data-single={!!current && operatingRooms.length===1}>
+          {operating && <PerformanceCanvas company={org} goals={goals} local={local} blueprints={blueprints} areas={areas}
+            scope={{area:areaFocus,process:current?.id}} select={selectForStage} frame={(details,period)=><>
+            <div className="operate-model" data-single={!!current && operatingRooms.length===1}>
             <h2 className="sr-only">Business areas and processes</h2>
             {current && showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={current.id}
                 choose={selectForStage} failed={handoffs.failed}/> :
-              areas.length ? <CompanyCutaway compact showPlanned company={company} angles={angles} overlay={roomLayer('All')}
+              areas.length ? <CompanyCutaway compact showPlanned period={period} company={company} angles={angles} overlay={roomLayer('All')}
                 counts={new Map()} routes={[]} shared={false} area={areaFocus} highlight={current?.businessArea}
                 focusAreas={!operatingRooms.length ? areaFocus?[areaFocus]:areas : undefined}
                 areas={areas} local={local} visible={operatingRooms} designs={blueprints}
                 selected={current?.id} inspect={inspectOperatingFloor} select={selectForStage}/> :
               <div className="desk-empty"><Building/></div>}
-          </div>}
-          {stageView && <div className="stage-canvas" data-stage-content={stage}>
-            {stage==='Operate' ?
-              <PerformanceCanvas company={org} goals={goals} local={local} blueprints={blueprints} areas={areas}
-                scope={{area:areaFocus,process:current?.id}} select={selectForStage}/>
-              : stage==='Simulate' && current && design ?
+            </div>
+            <div className="stage-canvas" data-stage-content={stage}>{details}</div>
+          </>}/>}
+          {stageView && stage!=='Operate' && <div className="stage-canvas" data-stage-content={stage}>
+            {stage==='Simulate' && current && design ?
                 <Comparison key={JSON.stringify([company,current.id,current.version,design.id,design.version])}
                   p={current} b={design} company={companyLabel(org)} companyId={company} inspector={assumptionsPanel}/>
               : <StageCanvas stage={stage} current={current} blueprints={blueprints} select={selectForStage}
