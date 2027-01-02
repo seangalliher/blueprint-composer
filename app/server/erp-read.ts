@@ -335,6 +335,45 @@ export async function compareFinance(target:Registration, selected:LedgerScope, 
   }
 }
 
+const metadataTool='data_get_entity_metadata'
+const flagArgument=z.object({type:z.literal('boolean')})
+const metadataContract=z.object({
+  name:z.literal(metadataTool),
+  inputSchema:z.object({
+    type:z.literal('object'),
+    properties:z.object({entitySetName:stringArgument,includeKeys:flagArgument,includeFieldConstraints:flagArgument}),
+    required:z.array(z.enum(['entitySetName','includeKeys','includeFieldConstraints'])).optional(),
+  }),
+  annotations:z.object({readOnlyHint:z.literal(true).optional(),destructiveHint:z.literal(false).optional()}).optional(),
+})
+const fieldConstraint=z.object({
+  Type:z.literal('String'),MaxLength:z.int().positive(),IsReadOnly:z.boolean().optional(),
+  IsEditableOnCreate:z.boolean().optional(),
+})
+function toolText(result:unknown):unknown{
+  const reply=z.object({isError:z.literal(false).optional(),content:z.tuple([z.object({
+    type:z.literal('text'),text:z.string(),
+  })])}).parse(result)
+  return JSON.parse(reply.content[0].text)
+}
+function acceptsCompany(result:unknown,record:Record<string,string>){
+  const metadata=z.strictObject({
+    SessionId:z.guid().optional(),Success:z.literal(true).optional(),
+    Result:z.object({Name:z.literal('LegalEntity'),RootTableIsGlobal:z.literal(true),
+      Keys:z.object({Primary:z.tuple([z.literal('LegalEntityId')])}),
+      Fields:z.record(z.string(),z.unknown())}),
+  }).safeParse(toolText(result))
+  if(!metadata.success)return false
+  const {Result}=metadata.data
+  return Object.entries(record).every(([key,value])=>{
+    const field=fieldConstraint.safeParse(Result.Fields[key])
+    if(!field.success)return false
+    const {IsReadOnly,IsEditableOnCreate,MaxLength}=field.data
+    // A primary key can be editable on creation only.
+    return value.length<=MaxLength && IsEditableOnCreate!==false && (!IsReadOnly || IsEditableOnCreate===true)
+  })
+}
+
 const createTool='data_create_entities'
 const createContract=z.object({
   name:z.literal(createTool),
@@ -382,6 +421,14 @@ export async function inspectCreation(target:Registration,selected:CreationScope
       if(key!=='ledgerVisible' && !rows.length)blockers.push(label+' not visible. Verify the reference and access.')
     }
     if(!supported)blockers.push('Finance did not advertise the expected create operation.')
+    if(!blockers.length){
+      guard()
+      const metadata=z.tuple([metadataContract]).safeParse(list.tools.filter(t=>t.name===metadataTool))
+      if(!metadata.success)blockers.push('Finance did not advertise the required legal entity metadata.')
+      else if(!acceptsCompany(await rpc(next(),'tools/call',{name:metadataTool,arguments:{
+        entitySetName:'LegalEntities',includeKeys:true,includeFieldConstraints:true,
+      }}),record))blockers.push('The legal entity fields do not meet the Finance creation requirements.')
+    }
   }
   guard()
   const allowed=found==='unseen' && !blockers.length
@@ -395,12 +442,10 @@ export async function inspectCreation(target:Registration,selected:CreationScope
     const result=await rpc(next(),'tools/call',{name:createTool,arguments:{
       odataPath:'LegalEntities',entityDefinitionsJson:JSON.stringify([record]),
     }})
-    const reply=z.object({isError:z.literal(false).optional(),content:z.tuple([z.object({
-      type:z.literal('text'),text:z.string(),
-    })])}).parse(result)
-    z.strictObject({Success:z.literal(true).optional(),Result:z.strictObject({
+    z.strictObject({SessionId:z.guid().optional(),Success:z.literal(true).optional(),Result:z.strictObject({
       SuccessCount:z.literal(1),Errors:z.array(z.unknown()).max(0).optional(),
-    })}).parse(JSON.parse(reply.content[0].text))
+      DeepLinks:z.array(citation).max(1).optional(),
+    })}).parse(toolText(result))
     guard()
   }
   return {record:{...record},blockers,matches:found==='same',submit,observe}
