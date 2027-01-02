@@ -172,3 +172,27 @@
 .operate-desk .desk-canvas[data-case=true] .desk-path { flex-wrap:wrap; gap:8px; color:var(--pbc-operate-white) }
 .pf .operate-desk .desk-canvas[data-case=true] .desk-path > span { color:var(--pbc-operate-white); background:transparent }
 .pf .operate-desk .desk-canvas[data-case=true] .desk-path button:not(.modal *) { background:transparent }
+
+.operate-company .operate-model>.lane-board { display:flex; flex-direction:column; flex:1; border-radius:0; margin:0 }
+.operate-company .operate-model .lane-scroll { flex:1; max-height:none }
+.operate-company .operate-model .lane-tools { padding:8px 16px }
+.operate-company .operate-model .lane-card[data-visited=false]:not(:hover,:focus,[aria-pressed=true]) {
+  border-style:dashed; color:var(--pbc-wire)
+}
+.operate-company .reported-case label { display:grid; gap:6px; margin:14px 0; font-weight:600 }
+.operate-company .reported-case select { min-width:0; width:100% }
+.operate-company .reported-case ol { margin:0; padding:0; list-style:none }
+.pf .operate-company .reported-case li button:not(.modal *) {
+  display:grid; gap:4px; width:100%; text-align:left; justify-items:start; white-space:normal;
+  border:none; border-left:3px solid var(--pbc-border); border-radius:0; background:transparent; padding:10px
+}
+.pf .operate-company .reported-case li button:is([aria-pressed=true],:hover):not(.modal *) {
+  background:var(--pbc-model-root); color:var(--pbc-model-ink); border-left-color:var(--pbc-model-ink)
+}
+.operate-company .reported-case time { font-size:12px }
+.operate-company .desk-body:has(.reported-case) .operate-context { display:none }
+@media(min-width:901px) {
+  .pf .operate-company .desk-body:has(.reported-case) { grid-template-rows:min-content minmax(0,1fr) 0 }
+  .operate-company .operate-model>.lane-board { min-height:0 }
+  .operate-company .operate-model .lane-scroll { min-height:0 }
+}

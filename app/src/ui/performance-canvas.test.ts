@@ -83,12 +83,15 @@ it('gives the selected room and its details the same scoped verdict after a late
     return renderToStaticMarkup(createElement(PerformanceCanvas,{
       company,local:[p],blueprints:[b],areas:[p.businessArea],select:vi.fn(),scope:{area:p.businessArea,process:p.id},
       goals:{model,failed:false,retry:vi.fn(),saved:vi.fn()},
-      frame:(details,period)=>createElement('div',{'data-missed':period?.missed},details),
+      frame:(details,period,row)=>createElement('div',{'data-missed':period?.missed,'data-report':row?.reference},details),
     }))
   }
   expect(render(1)).toContain('data-missed="true"')
+  expect(render(1)).toContain(reports[0].id)
   const html=render(2)
   expect(html).toContain('data-missed="false"')
+  expect(html).toContain(reports[1].id)
+  expect(html).not.toContain(reports[0].id)
   expect(html).toContain(p.name+' met its target')
   expect(html).toContain('100%')
   expect(html).toContain('Goal 95%')
@@ -97,4 +100,5 @@ it('gives the selected room and its details the same scoped verdict after a late
   expect(html).toContain('Target missed')
   p.workflows[0].serviceRevision='v6'
   expect(render(2)).not.toContain('data-missed')
+  expect(render(2)).not.toContain('data-report')
 })

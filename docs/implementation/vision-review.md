@@ -28,6 +28,12 @@ Leave the room neutral for missing, conflicting or unconfirmed reviews.
 Keep older reports in date order so the owner can see a recovery or a setback.
 Verify the same verdict in the drawing when 3D is unavailable.
 
+When the selected room has one comparable target, follow a case from the
+report behind the headline. Select another case and a repeat visit, then
+return to the same result. Keep the ordered visits separate from the design
+paths. A reported step cannot establish who is waiting now. Changing the
+company or revision must clear the case selection.
+
 ## Questions for reviewers
 
 - Can a functional owner find the company, process or object in the explorer, navigate by business area or object type and return to the same selection? Does the canvas remain central? Are the same tasks available by keyboard and without WebGL?
