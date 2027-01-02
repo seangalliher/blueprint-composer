@@ -43,6 +43,8 @@ The current editor does not cover fiscal period variants, execution of the setup
 | Order to cash | Customer posting setup | Coverage is currently a planned path. Customer posting profiles require separate setup. |
 | Workflow | Source blueprint, version, dependencies, target company and environment | Read back the deployed definition. Run a controlled case and verify company identity and outcome. Reopen both receipts from the same model. |
 
+See the [proposed company setup order](company-setup-order.md) for independent checks, the General ledger prerequisite and a repeatable offline test.
+
 ## Lessons from prior implementations
 
 The earlier designer grouped actions by phase and owner. The configuration plans added business coverage, assumptions and unresolved decisions. The demo builder separated entity creation, form-driven ledger setup and verification. Treat those as design inputs. Check current target capabilities before choosing entity or form actions.
