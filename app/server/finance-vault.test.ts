@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
 import {mkdtempSync, readFileSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -103,6 +104,7 @@ it('keeps single-use confirmation and rejects an already confirmed job after for
   expect(read).not.toHaveBeenCalled()
 })
 it.runIf(process.platform==='win32')('protects the MSAL cache with current-user DPAPI and fails on changed entropy',()=>{
+  execFileSync(process.execPath,['windows/build-protection.mjs'],{windowsHide:true,timeout:35_000})
   const {first,dir,create}=fixture(windowsProtection)
   first.enable(target)
   const plain='synthetic-only-'+randomUUID()

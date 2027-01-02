@@ -2467,7 +2467,9 @@ Supply an existing accessible company ID for the query context.
 }
 ```
 
-**Windows development sandbox only.** For an administrator-pinned test
+**Windows development sandbox only.** The installer includes the Windows
+protection helper. When testing from source on Windows, build it first with
+`node windows/build-protection.mjs` from `app`. For an administrator-pinned test
 registration, open **Settings → Connections → Dynamics 365 Finance** and
 expand the sandbox mapping. Choose **Remember my next Finance sign-in**.
 Windows protects the MSAL cache for this user on this PC, outside the

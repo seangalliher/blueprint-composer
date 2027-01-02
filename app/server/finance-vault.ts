@@ -3,36 +3,21 @@ import {createHash, randomUUID} from 'node:crypto'
 import {lstatSync, readFileSync} from 'node:fs'
 import {isAbsolute, join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
+import {APP_DIRECTORY} from './paths.js'
 import {registration, type Registration} from '../src/domain/erp-mcp.js'
 
-// Only the fixed program is passed in argv. The cache travels over private pipes.
+// Only the operation name is passed in argv. The cache travels over private pipes.
 // Never propagate stderr, child process errors or the protected blob.
 export function windowsProtection(action:'Protect'|'Unprotect', input:Uint8Array, binding:string) {
   const root=process.env.SYSTEMROOT
   if(process.platform!=='win32' || !root || !isAbsolute(root) || !/^[a-f0-9]{64}$/.test(binding)
     || !input.length || input.length>2_000_000)throw Error('Windows protection unavailable')
-  const script=[
-    "$ErrorActionPreference='Stop'",
-    'Add-Type -AssemblyName System.Security',
-    // A runner can keep a duplicate pipe handle open. Do not wait for EOF.
-    '$reader=[IO.BinaryReader]::new([Console]::OpenStandardInput())',
-    '$size=$reader.ReadInt32()',
-    'if($size -lt 1 -or $size -gt 2000000){exit 1}',
-    '$data=$reader.ReadBytes($size)',
-    'if($data.Length -ne $size){exit 1}',
-    "$machine=[Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography','MachineGuid',$null)",
-    'if(!$machine){exit 1}',
-    "$entropy=[Text.Encoding]::UTF8.GetBytes($machine+'"+binding+"')",
-    '$bytes=[Security.Cryptography.ProtectedData]::'+action+'($data,$entropy,[Security.Cryptography.DataProtectionScope]::CurrentUser)',
-    '[Console]::OpenStandardOutput().Write($bytes,0,$bytes.Length)',
-  ].join(';')
   const size=Buffer.alloc(4)
   size.writeInt32LE(input.byteLength)
-  const result=spawnSync(join(root,'System32','WindowsPowerShell','v1.0','powershell.exe'),
-    ['-NoProfile','-NonInteractive','-NoLogo','-Command',script],{
+  const result=spawnSync(join(APP_DIRECTORY,'build','FinanceProtection.exe'),[action],{
       env:{SYSTEMROOT:root,WINDIR:root,LOCALAPPDATA:process.env.LOCALAPPDATA,USERPROFILE:process.env.USERPROFILE,
         TEMP:process.env.TEMP,TMP:process.env.TMP},
-      input:Buffer.concat([size,input]),windowsHide:true,maxBuffer:2_000_000,timeout:30_000,
+      input:Buffer.concat([size,Buffer.from(binding,'ascii'),input]),windowsHide:true,maxBuffer:2_000_000,timeout:30_000,
     })
   if(result.error && 'code' in result.error && result.error.code==='ETIMEDOUT')throw Error('Windows protection timed out')
   if(result.status!==0 || result.error || !result.stdout?.length || result.stderr?.length)throw Error('Windows protection failed')
