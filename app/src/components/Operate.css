@@ -1,4 +1,4 @@
-.pf .studio-home.operate-desk {
+.pf .studio-home:is(.operate-desk,.operate-company) {
   font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --pbc-rail:var(--pbc-operate-navy); --pbc-rail-ink:var(--pbc-operate-white);
   --pbc-mint:var(--pbc-operate-mint)
@@ -16,7 +16,7 @@
 .pf .operate-desk .desk-body>.desk-tree { background:var(--pbc-surface); padding:12px 8px }
 .pf .operate-desk .desk-tree .model-line button:not(.modal *) { min-height:30px; font-weight:500; font-size:14px }
 .pf .operate-desk .desk-tree .model-line button[aria-current=true]:not(.modal *) { background:var(--pbc-model-root); color:var(--pbc-model-ink) }
-.pf .operate-desk .desk-canvas {
+.pf .operate-desk .desk-canvas,.operate-company .operate-model {
   background:linear-gradient(var(--pbc-operate-grid) 1px,transparent 1px) 0 0/32px 32px,
     linear-gradient(90deg,var(--pbc-operate-grid) 1px,transparent 1px) 0 0/32px 32px,
     linear-gradient(var(--pbc-operate-sky),var(--pbc-operate-ground))
@@ -106,4 +106,45 @@
   .pf .operate-desk .desk-body.studio-split,.pf .operate-desk .desk-body.studio-split:has(>.desk-tree[hidden]) { grid-template-columns:minmax(0,1fr) }
   .op-route { flex:none }
   .pf .operate-desk .desk-body .desk-canvas { overflow:visible }
+}
+
+/* The scoped report stays in the canvas selection. The adjacent controls
+   keep the process and revision in view while the report scrolls. */
+.operate-company .operate-model { display:flex; flex-direction:column; min-width:0; overflow:auto }
+.operate-company .operate-model .company-cutaway { flex:1 }
+.operate-company .operate-model .scene-window canvas:not([hidden]) { background:none }
+.operate-company .stage-canvas { background:var(--pbc-surface); padding:20px; overflow:auto; border-left:1px solid var(--pbc-border) }
+.operate-company .stage-canvas .canvas-results { margin:0; border:none }
+.operate-company .stage-canvas .canvas-results header { padding:0; color:var(--pbc-text); background:none }
+.pf .operate-company .stage-canvas .canvas-results h2 { margin:0; font-size:22px; font-weight:600; line-height:1.2 }
+.operate-company .stage-canvas .canvas-results>section { margin:18px 0 }
+.operate-company .canvas-results h3 { font-size:14px; margin:10px 0 4px; color:var(--pbc-text-muted) }
+.operate-company .result-rooms { grid-template-columns:1fr }
+.operate-company .result-rooms article { padding:12px 0; border:none; border-top:1px solid var(--pbc-border); border-radius:0 }
+.operate-company .room-result,.operate-company .review-target { margin:12px 0 }
+.operate-company .stage-canvas .canvas-results.room-result { margin:0; padding:0; background:transparent }
+.operate-company .operate-model .company-cutaway>.pf-between small { display:none }
+.operate-company .operate-model .company-cutaway[data-scene=model]>.pf-between { order:2; align-self:center; padding:4px; border-radius:11px; background:var(--pbc-surface) }
+.operate-company .operate-model .company-cutaway[data-scene=model]>.scene-guide { font-size:13px; margin-bottom:6px }
+.operate-company .operate-model[data-single=true] .company-cutaway[data-scene=model]>section { display:none }
+.operate-company .stage-canvas .review-target strong { display:block; margin-top:18px; color:var(--pbc-text) }
+.operate-company .stage-canvas .review-target p { margin:6px 0 }
+.operate-company .operate-model .company-cutaway .pf-between button:not(.modal *) { background:transparent; border:none }
+.operate-company .operate-model .company-cutaway .pf-between button:hover:not(.modal *) { background:var(--pbc-surface-soft) }
+.pf .operate-company .desk-body>.operate-context { border-top:1px solid var(--pbc-border); padding:12px 20px }
+.pf .operate-company .operate-context h2 { font-size:16px; margin:0 }
+.pf .operate-company .operate-context p { margin:6px 0; font-size:14px }
+.pf .operate-company .desk-body .studio-cycle { border:none; padding:0 }
+.pf .operate-company .desk-body .studio-cycle>strong { display:none }
+@media(min-width:901px) {
+  .pf .operate-company .desk-body { grid-template-rows:auto fit-content(50vh) minmax(0,1fr) }
+  .operate-company .desk-tree,.operate-company .desk-shortcuts { grid-row:1/4; grid-column:1 }
+  .operate-company .desk-canvas { display:contents }
+  .operate-company .desk-path { grid-column:2; grid-row:1 }
+  .operate-company .operate-model { grid-column:2; grid-row:2/4 }
+  .operate-company .stage-canvas { grid-column:3; grid-row:1/3 }
+  .operate-company .operate-context { grid-column:3; grid-row:3 }
+}
+@media(max-width:900px) {
+  .operate-company .operate-model { min-height:360px }
 }

@@ -5,7 +5,6 @@ import type {ModelItem} from '../ui/model-item'
 import {ModelBranch} from './ModelBranch'
 import {CompanyCutaway} from './CompanyCutaway'
 import {roomLayer} from '../ui/room-layer'
-import './Operate.css'
 
 const company='Summit Pumps'
 const areas=summitAreas.map(a=>a.name)
