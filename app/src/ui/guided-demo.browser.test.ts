@@ -588,10 +588,10 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('tours the actual portfolio a
     await uiExpect(page.locator('article')).toContainText('Draft 1')
     await page.setViewportSize({ width: 390, height: 844 })
     await click('Process map')
-    await uiExpect(page.locator('.pf-main')).toContainText('4 workflows')
+    await uiExpect(page.locator('.pf-main')).toContainText('8 processes · 4 workflow links')
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     await page.reload()
-    await uiExpect(page.locator('.pf-main')).toContainText('3 workflows')
+    await uiExpect(page.locator('.pf-main')).toContainText('8 processes · 3 workflow links')
     expect(forbiddenRequests).toEqual([])
   } finally {
     await browser.close()

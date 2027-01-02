@@ -686,7 +686,9 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
               </section>
               : showMap && !scopedMatches.length ? <div className="desk-empty">No processes to map yet</div>
               : showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={focusedRoom} choose={select} failed={handoffs.failed}/>
-              : spatial ? <CompanyCutaway company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
+              : <>
+              <h2 className="sr-only">Business areas and processes</h2>
+              {spatial ? <CompanyCutaway company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
                 (!rehearsal.active || rehearsal.leg?.id===l.id) &&
                 (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} highlight={areaFocus} focusAreas={focusAreas} local={local} designs={blueprints} areas={areas} showPlanned={showPlanned} visible={scopedMatches} selected={focusedRoom} select={select} inspect={overview}/>
               : <div className="desk-plan">{areaList.map(area=>{
@@ -696,6 +698,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
                 return inArea.length>0 && <section key={area}><h3>{area}</h3>{inArea.map(p=>
                   <button key={p.id} aria-pressed={p.id===focusedRoom} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{p.ownerRole}{counts.has(p.id) && <b> · {overlay.name} · {counts.get(p.id)}</b>}</small></span></button>)}</section>
               })}</div>}
+              </>}
           </>:<div className="desk-empty">
             <Building/><h2>Design your first process</h2>
             {plan && !plan.failed && !foundation ? <>

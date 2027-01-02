@@ -175,6 +175,10 @@ export async function verifyTree(page,shot){
     for(const view of ['Hierarchy','Process map','3D Explorer']){
       await views.getByRole('button',{name:view,exact:true}).click()
       await check(row,name)
+      if(key==='area:Source to pay' && view!=='Process map'){
+        await expect(canvas.getByRole('heading',{level:2,name:'Business areas and processes'})).toHaveCount(1)
+        await expect(canvas.locator('.desk-plan h3, .company-cutaway h3')).toContainText('Source to pay')
+      }
     }
     if(key.startsWith('process:') || key==='company' || key.startsWith('area:')){
       const headings={
