@@ -399,6 +399,7 @@ export function studioComparison(process:string, saved:string|undefined, result:
 }
 
 export type CompanyView = {
+  coverReports?:import('./approval-cover.js').CoverReport[]
   ownerFlags?:import('./clash-follow-up.js').OwnerFlag[]
   invoiceChecks?:(import('./invoice-check-receipt').CheckReceipt & {attempt?:import('./invoice-check-receipt').InvoiceAttempt})[]
   buildProgress?:import('./build-progress.js').BuildProgress

@@ -6,6 +6,7 @@ import type { Blueprint, ProcessNode } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Company } from '../domain/companies'
 import type { CompanyView } from '../domain/company-design'
+import { coverage } from '../domain/approval-cover'
 import { ClashFollowUp } from './ClashFollowUp'
 import { requestJson } from '../ui/workbench'
 import './InvoiceDesignCheck.css'
@@ -15,13 +16,14 @@ export function ApprovalRoleReview({company,process,design,roles,reviewer,panel,
   panel:HTMLDivElement|null;inspect:(id:string)=>void;refresh:()=>void;blocked:boolean
 }) {
   const [index,choose]=useState(0)
-  const {approval,preparers,title}=roles.conflicts[index]
+  const {approval,preparers,title,absence}=roles.conflicts[index] ?? roles.conflicts[0]
+  const cover=coverage(view?.coverReports,company.id,process.id,design.id)
   const [role,enter]=useState('')
   const [state,set]=useState<'start'|'review'|'saving'|'failed'>('start')
   const pending=state==='saving'
   const input=useRef<HTMLInputElement>(null)
-  const suggested=!!reviewer && !!changeReviewer(design,approval.id,reviewer)
-  const eligible=!!changeReviewer(design,approval.id,role)
+  const suggested=!!reviewer && !!changeReviewer(design,approval.id,reviewer,cover)
+  const eligible=!!changeReviewer(design,approval.id,role,cover)
   const review=state==='review' || pending
   useEffect(()=>{
     if(state==='review'){
@@ -35,7 +37,7 @@ export function ApprovalRoleReview({company,process,design,roles,reviewer,panel,
     try{
       await requestJson('/api/company-design/approval-role',{method:'POST',body:JSON.stringify({
         company:company.id,companyVersion:company.version,process:process.id,processVersion:process.version,
-        blueprint:design.id,revision:design.version,step:approval.id,role,
+        blueprint:design.id,revision:design.version,step:approval.id,role,absence:absence?.sequence,
       })})
       refresh()
     }catch{
@@ -60,7 +62,7 @@ export function ApprovalRoleReview({company,process,design,roles,reviewer,panel,
         inspect(approval.id)
         enter(suggested?reviewer:'')
         set('review')
-      }}>Review fix <ArrowRight/></button>,panel)}
+      }}>{absence?'Review a backup':'Review fix'} <ArrowRight/></button>,panel)}
     {roles.conflicts.length>1 && <label>Approval to review
       <select value={index} disabled={state!=='start'} onChange={e=>{
         const next=Number(e.target.value)
@@ -70,18 +72,22 @@ export function ApprovalRoleReview({company,process,design,roles,reviewer,panel,
     </label>}
     {preparers.map(n=>source(n,n.kind==='agent'?'Agent':'Work'))}
     {source(approval,'Approval')}
-    <p>Assign an independent person to review the work before deploying.</p>
+    {absence?<div className="limit-source">
+      <strong>{absence.role} · Away</strong>
+      <small>Reported in Approval cover · {absence.recorded.slice(0,10)} · Workflow v{absence.revision}</small>
+      {!review && <p>Choose a backup or update Approval cover when the role is available.</p>}
+    </div>:<p>Assign an independent person to review the work before deploying.</p>}
     {state==='start' && <ClashFollowUp key={'flag:'+approval.id} view={view} owner={process.ownerRole}
       target={{company:company.id,process:process.id,processVersion:process.version,blueprint:design.id,
-        revision:design.version,step:approval.id,policy:0}} blocked={blocked} refresh={refresh}/>}
+        revision:design.version,step:approval.id,policy:0,absence:absence?.sequence}} blocked={blocked} refresh={refresh}/>}
     {review && <section>
       <label>Approval role
         <input ref={input} value={role} maxLength={200} disabled={pending} onChange={e=>enter(e.target.value)}/>
       </label>
       {suggested && role===reviewer && <small>Suggested from this company’s process reviewer.</small>}
-      {role && !eligible && <p role="status">Choose a separate human role and check any missing assignments.</p>}
-      <p>The approval moves to {eligible?<strong>{role.trim()}</strong>:'the new role'}. The steps and routes stay the same.</p>
-      <p>Save a new local draft for review. Recheck linked settings and responsibilities. No permissions or live workflows change.</p>
+      {role && !eligible && <p role="status">Choose an independent role that isn’t marked away. Check any missing assignments.</p>}
+      <p>The approval moves to {eligible?<strong>{role.trim()}</strong>:'the new role'}{absence?' until you change it again. Confirm the replacement is available.':'. The steps and routes stay the same.'}</p>
+      <p>Save a local draft for review. No permissions or live workflows change.</p>
       <div className="limit-mobile">{commit}</div>
       <button disabled={pending} onClick={()=>set('start')}>Cancel</button>
     </section>}

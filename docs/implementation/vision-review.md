@@ -65,6 +65,14 @@ workflow redraws and the old flag stays with the prior revision. Lane labels
 describe design responsibilities only. A corrected design still needs an
 independent review of actual identities and permissions under AD-0003.
 
+Open Approval cover on an adopted process. With no report, availability
+is unknown. Report a role away, reopen the room and check that the affected
+approval blocks deployment. Report the role available again, then try an
+absence with a replacement. The report follows that role on this company
+process. It never follows a different role or company. A replacement edits
+the draft until changed again. It does not schedule a return, delegate
+authority or establish someone's real availability.
+
 ## Questions for reviewers
 
 - Can a functional owner find the company, process or object in the explorer, navigate by business area or object type and return to the same selection? Does the canvas remain central? Are the same tasks available by keyboard and without WebGL?

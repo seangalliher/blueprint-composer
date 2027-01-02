@@ -4,6 +4,8 @@ import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
+import { ApprovalCover } from './ApprovalCover'
+import { coverage } from '../domain/approval-cover'
 import { approvalRoles } from '../domain/approval-roles'
 import { ApprovalRoleReview } from './ApprovalRoleReview'
 import { invoiceDesignCheck } from '../domain/invoice-design-check'
@@ -191,11 +193,11 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
         if(a.companyId!==org.id)continue
         const design=designs.get(a.blueprintId)
         if(!design)continue
-        const check=approvalRoles(design)
+        const check=approvalRoles(design,coverage(plan?.view?.coverReports,org.id,a.processId,design.id))
         roles.set(a.processId,check)
         const limit=plan?.view && invoiceDesignCheck(plan.view,org.id,a.processId,design.version)
         limits.set(a.processId,limit)
-        if(check.conflicts.length)rooms.set(a.processId,'Approval role clash')
+        if(check.conflicts.length)rooms.set(a.processId,check.conflicts[0].absence?'Approval needs cover':'Approval role clash')
         else if(limit?.status==='clash')rooms.set(a.processId,'Invoice limit clash')
       }
     }
@@ -363,7 +365,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
   const clash=roleClash || check?.status==='clash'
   const marks=new Map<string,string>()
   for(const conflict of roles?.conflicts ?? []){
-    marks.set(conflict.approval.id,'Approval role clash')
+    marks.set(conflict.approval.id,conflict.absence?'Approval needs cover':'Approval role clash')
     for(const step of conflict.preparers)marks.set(step.id,'Approval role clash')
   }
   if(check?.status==='clash' && check.step)marks.set(check.step.id,'Invoice limit clash')
@@ -376,7 +378,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
         {current && design ? <>
           <strong>{current.businessArea} · Blueprint v{design.version}</strong>
           {roleClash && org && roles ? <ApprovalRoleReview
-            key={JSON.stringify([company,org.version,current.id,current.version,design.id,design.version,stage,buildRefresh])}
+            key={JSON.stringify([company,org.version,current.id,current.version,design.id,design.version,stage,buildRefresh,roles.conflicts.map(c=>c.absence?.sequence)])}
             company={org} process={current} design={design} roles={roles} view={plan?.view}
             reviewer={adopted(current)?.reviewer ?? ''} panel={checkActions}
             inspect={inspectStep} refresh={refreshDesign} blocked={blocked}/>
@@ -398,6 +400,9 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
           {!library && <ProcessLifecycle key={current.id} stage={stage} process={current} design={design}
             company={company} blocked={blocked} policyBlocked={roleClash || !!roles?.unknown || check?.rule.blocked} open={open} build={()=>build(current)}
             simulate={stage==='Simulate' && simulate(current,design)}/>}
+          {!library && org && roles && plan?.view && <ApprovalCover key={'cover:'+checkKey}
+            company={org} process={current} design={design} view={plan.view} inspect={inspectStep}
+            blocked={blocked} refresh={refreshDesign}/>}
           {!library && related.has(current.id) && <RoomContents items={related.get(current.id)!} choose={chooseObject} lens={mode.lens}/>}
           {library && bundle?.collection.id==='vendor-invoice-exceptions'
             ? <InvoiceScope collection={bundle.collection} fit={fit} existing={!!existing} company={org?companyName:undefined}/>
