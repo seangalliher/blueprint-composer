@@ -453,7 +453,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
     if(enabled && area==='Source to pay' && !local.some(p=>origins?.[p.blueprintId]?.collection?.id==='vendor-invoice-exceptions')){
       children.push({key:'invoice',title:'Vendor invoice exceptions',area,note:'Planned',details:<InvoiceLibraryEntry disabled={blocked} review={id=>{refresh();navigate(company,true,id)}}/>})
     }
-    return [{key:'area:'+area,title:area,area,icon:Layers,note:processes.length?String(processes.length):'Planned',children}]
+    return [{key:'area:'+area,title:area,area,icon:Layers,note:String(processes.length),children}]
   })
   const directories:ModelItem[]=types.flatMap(([title,key,icon])=>{
     if(key==='All')return []
@@ -614,7 +614,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
                 (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} highlight={areaFocus} local={local} designs={blueprints} areas={areas} showPlanned={showPlanned} visible={scopedMatches} selected={focusedRoom} select={select} inspect={inspectArea}/>
               : <div className="desk-plan">{areaList.map(area=>{
                 const inArea=scopedMatches.filter(p=>p.businessArea===area)
-                if(showPlanned && !groups.includes(area))return <section key={area}><h3>{area}</h3>
+                if(showPlanned && !groups.includes(area))return <section key={area}><h3>{area} · No processes yet</h3>
                   <button onClick={()=>inspectSettings(area)}><Building2/>Review planned settings</button></section>
                 return inArea.length>0 && <section key={area}><h3>{area}</h3>{inArea.map(p=>
                   <button key={p.id} aria-pressed={p.id===focusedRoom} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{p.ownerRole}{counts.has(p.id) && <b> · {overlay.name} · {counts.get(p.id)}</b>}</small></span></button>)}</section>
@@ -633,7 +633,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
           {picked.details}
           {picked.key!=='company' && picked.children?.map(node=><button key={node.key} onClick={()=>choose(node)}>{node.title}<ArrowRight/></button>)}
           {picked.rooms?.map(id=>local.find(p=>p.id===id)).map(p=>p && <button key={p.id} onClick={()=>select(p.id)}>{p.name}<ArrowRight/></button>)}
-          {areaFocus && !floor && <p>Planned area · {areaFocus}</p>}
+          {areaFocus && !floor && <p>{areaFocus} · No processes yet</p>}
           {picked.key==='performance' && !local.length && <p>No results yet</p>}
         </section>:object?<ObjectInspector item={object} select={select} step={(p,id)=>open(p,'Blueprint',id)}/>:selection?inspector:<section className="desk-overview" aria-label="Selected design">
           <strong>{floor?'Business area':org?.entity?'Legal entity · '+org.entity:'Company · Local model'}</strong>
@@ -658,7 +658,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
           </div>}
           {local.length>0 && <><h3>{floor?'Processes':'Business areas'}</h3>
             {floor?scopedMatches.map(p=><button key={p.id} onClick={()=>select(p.id)}><Network/>{p.name}<ArrowRight/></button>):
-              areas.filter(a=>showPlanned || scopedMatches.some(p=>p.businessArea===a)).map(a=><button key={a} onClick={()=>inspectArea(a)}><Layers/>{a}{!groups.includes(a) && " · Planned"}<ArrowRight/></button>)}</>}
+              areas.filter(a=>showPlanned || scopedMatches.some(p=>p.businessArea===a)).map(a=><button key={a} onClick={()=>inspectArea(a)}><Layers/>{a}{!groups.includes(a) && " · No processes yet"}<ArrowRight/></button>)}</>}
           {mode.lens!=='All' && <p role="status">{scopedMatches.length} of {scope.length} processes match X-Ray.</p>}
           <h3>Business direction</h3>
           <button onClick={()=>showLayer('Strategy')}><Target/>View company strategy <ArrowRight/></button>

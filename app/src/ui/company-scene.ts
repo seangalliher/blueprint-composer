@@ -1,5 +1,5 @@
 import {
-  AmbientLight, BoxGeometry, Color, EdgesGeometry, LineBasicMaterial, LineSegments, DirectionalLight, InstancedMesh, Matrix4, MeshStandardMaterial,
+  AmbientLight, BoxGeometry, Color, DirectionalLight, InstancedMesh, Matrix4, MeshStandardMaterial,
   OrthographicCamera, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { Box3, DoubleSide, Group, Mesh, Texture, TextureLoader, type Material } from 'three'
@@ -23,8 +23,6 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
   const anchors=new Map<string,Vector3>()
   const names=new Map<string,string>()
   let angle=initialAngle??-.39, span=1, height=1, elevation=14
-  const outline=new Group()
-  const wireMaterial=new LineBasicMaterial({transparent:true,opacity:.42})
   const garden=new Group()
   function draw(){
     const w=canvas.clientWidth,h=canvas.clientHeight
@@ -105,15 +103,6 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
         source.position.sub(center.setY(bounds.min.y))
         interior.add(source)
         interior.scale.setScalar(.314)
-        if(kind===1){
-          interior.updateMatrixWorld(true)
-          interior.traverse(node=>{
-            if(!(node instanceof Mesh))return
-            const lines=new LineSegments(new EdgesGeometry(node.geometry,42),wireMaterial)
-            lines.applyMatrix4(node.matrixWorld)
-            outline.add(lines)
-          })
-        }
         interiors.push(interior)
       }
       if(latest)update(latest.floors,latest.selected,latest.separate)
@@ -150,13 +139,11 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
     const pitch=assembled?1.29:span*.405+1.75
     elevation=assembled?7:14
     height=assembled?pitch*floors.length+span*.22+.35:pitch*floors.length
-    if(assembled){
-      wireMaterial.color.copy(teal)
-      if(columns===1){
-        garden.position.y=-(floors.length-1)*pitch/2-.79
-        building.add(garden)
-      }
+    if(assembled && columns===1){
+      garden.position.y=-(floors.length-1)*pitch/2-.79
+      building.add(garden)
     }
+    const solidFloors=new Set<number>()
     for(const [i,floor] of floors.entries()){
       const y=(i-(floors.length-1)/2)*pitch-.6
       function put(x:number,dy:number,z:number,w:number,h:number,d:number,color:Color,id?:string,round=false) {
@@ -167,13 +154,6 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
         put(0,-.115,0,width+.12,.15,2.54,steel)
         put(0,-.026,0,width+.14,.03,2.56,paper)
         put(0,-.1,1.28,width+.1,.035,.04,green)
-        if(!floor.rooms.length){
-          // An unoccupied plan must never intercept a process selection.
-          const floorPlan=outline.clone()
-          floorPlan.position.y=y
-          floorPlan.traverse(node=>{node.raycast=()=>{}})
-          building.add(floorPlan)
-        }
       }else{
         put(0,-.19,0,width+.38,.26,depth+.38,steel)
         put(0,-.055,0,width+.4,.08,depth+.4,paper)
@@ -184,6 +164,18 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
       }
       const kind=/manufactur|production|warehouse|^operations$|inventory|plan to produce|source to stock/i.test(floor.name)?0:
         /leadership|strategy|governance/i.test(floor.name)?2:1
+      function placeInterior(x:number,z:number,id?:string){
+        const interior=interiors[kind].clone()
+        interior.position.set(x,y+.08,z)
+        interior.traverse(node=>{
+          if(id)node.userData.roomId=id
+          else node.raycast=()=>{}
+        })
+        building.add(interior)
+        solidFloors.add(floor.level)
+      }
+      // An included area is solid even before it has a selectable process.
+      if(furnished && !floor.rooms.length)placeInterior(0,0)
       roomCenters(floor).forEach(({room,x,z})=>{
         const id=room.matched?room.id:undefined
         const selectedRoom=id!==undefined && id===selected
@@ -196,10 +188,7 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
         part(0,.03,0,3.76,.08,assembled?2.49:2.96,base)
         if(!id) return
         if(furnished){
-          const interior=interiors[kind].clone()
-          interior.position.set(x,y+.08,z)
-          interior.traverse(n=>{n.userData.roomId=id})
-          building.add(interior)
+          placeInterior(x,z,id)
           part(0,.11,assembled?1.23:1.42,3.7,selectedRoom?.13:.07,.08,detail)
           return
         }
@@ -253,6 +242,7 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
         }
       })
     }
+    canvas.dataset.solidFloors=[...solidFloors].join(',')
     for(const parts of [boxes,spheres]){
       if(!parts.length) continue
       const mesh=new InstancedMesh(parts===boxes?cube:ball,material,parts.length)
@@ -304,8 +294,6 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
   return {update,rotate(){angle+=Math.PI/2;turned(angle);draw()},dispose(){
     disposed=true
     if(asset)release(asset)
-    outline.traverse(n=>{if(n instanceof LineSegments)n.geometry.dispose()})
-    wireMaterial.dispose()
     observer.disconnect()
     canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointerleave=null
     clear()
