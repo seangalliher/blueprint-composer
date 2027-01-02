@@ -75,7 +75,7 @@ it('gives the selected room and its details the same scoped verdict after a late
       action:{kind:'Optimize',consent:true,share:false,rates,trace},baseline,
       reviews:[{stage:'baseline',result:'accuracy',target,revision:1,reference,owner:'AP',previous:0,
         unit:'Correct cases (%)',population:'All',aligned:true,feedback:'',reason:'Reviewed',reasons:[],
-        decision:'Keep current design',recorded:baseline.recorded,reading:100*baseline.summary.correct!/trace.population,
+        decision:after?'Keep current design':'Explore a change',recorded:baseline.recorded,reading:100*baseline.summary.correct!/trace.population,
         start:after?'2026-02-01':'2026-01-01',end:after?'2026-02-28':'2026-01-31'}]}
   })
   function render(count:number){
@@ -83,13 +83,14 @@ it('gives the selected room and its details the same scoped verdict after a late
     return renderToStaticMarkup(createElement(PerformanceCanvas,{
       company,local:[p],blueprints:[b],areas:[p.businessArea],select:vi.fn(),scope:{area:p.businessArea,process:p.id},
       goals:{model,failed:false,retry:vi.fn(),saved:vi.fn()},
-      frame:(details,period,row)=>createElement('div',{'data-missed':period?.missed,'data-report':row?.reference},details),
+      frame:(details,period,row,origin)=>createElement('div',{'data-origin':origin?.reference,'data-missed':period?.missed,'data-report':row?.reference},details),
     }))
   }
   expect(render(1)).toContain('data-missed="true"')
-  expect(render(1)).toContain(reports[0].id)
+  expect(render(1)).toContain('data-origin="'+reports[0].id+'"')
   const html=render(2)
   expect(html).toContain('data-missed="false"')
+  expect(html).not.toContain('data-origin')
   expect(html).toContain(reports[1].id)
   expect(html).not.toContain(reports[0].id)
   expect(html).toContain(p.name+' met its target')

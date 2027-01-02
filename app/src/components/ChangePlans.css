@@ -121,3 +121,20 @@
 .step-map .cp-body > fieldset > details { margin-block: 10px; }
 .step-map .cp-body summary { min-height: 32px; padding-block: 6px; }
 .sop-review summary { padding-block: 6px; min-height: 24px; }
+.modal.change-plans.cp-step:not(:has(.cp-table)) {
+  margin-inline:auto 0;
+  width:clamp(283px,24vw,420px);
+  height:100%;
+  max-height:100%;
+  max-width:100%;
+  border-radius:0;
+}
+@media(max-width:900px) {
+  .modal.change-plans.cp-step:not(:has(.cp-table)) { width:min(390px,100vw) }
+}
+.modal.change-plans.cp-step:not(:has(.cp-table))::backdrop {
+  background:var(--pbc-text);
+  opacity:.1;
+}
+.cp-step .panel-heading h2 { overflow-wrap:anywhere }
+.cp-step .cp-body h3 { font-size:20px; line-height:1.25 }

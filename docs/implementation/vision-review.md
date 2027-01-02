@@ -34,6 +34,13 @@ return to the same result. Keep the ordered visits separate from the design
 paths. A reported step cannot establish who is waiting now. Changing the
 company or revision must clear the case selection.
 
+For **Explore a change**, choose a visited step with a responsibility.
+**Improve this step** should show the current role beside the workflow.
+Save a proposed role and return to the same case. Reopen the proposal and
+review the full plan. Confirm it still links to the original review and the
+operating workflow is unchanged. A proposal is a local design. It supplies
+no evidence about performance after deployment.
+
 ## Questions for reviewers
 
 - Can a functional owner find the company, process or object in the explorer, navigate by business area or object type and return to the same selection? Does the canvas remain central? Are the same tasks available by keyboard and without WebGL?

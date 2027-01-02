@@ -45,7 +45,7 @@ import {spendingInput,spendingScope,type Statement} from '../src/domain/operatin
 import { caseMeasures, reportedChanges, goalReading, impactResult, covers, performanceInput,validPlan,type PerformancePlan, validTransition, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { reviewedRule } from '../src/domain/invoice-rule-file.js'
-import { invoiceRuleRequest, planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
+import { invoiceRuleRequest, planCommand, stepRoleKey, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import { saveCollectionSummary, readCollectionSummary } from './structure-collections.js'
 import type { EnterpriseIndex, EnterpriseSnapshot } from '../src/domain/enterprise-history.js'
 import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
@@ -3328,7 +3328,7 @@ export class BlueprintStore {
     })
   }
 
-  private planOrigin(companyId:string, id:string, input:import('../src/domain/company-change.js').ReviewSource) {
+  private planOrigin(companyId:string, id:string, input:import('../src/domain/company-change.js').ReviewSource, step?:string) {
     const p=this.getProcess(id)
     const b=p && this.getBlueprint(p.blueprintId)
     const company=this.directory().companies.find(c=>c.id===companyId)
@@ -3342,6 +3342,9 @@ export class BlueprintStore {
       !goals.paths.some(path=>path.result.id===input.result) || !review ||
       review.reference!==input.reference || review.previous!==input.previous ||
       review.decision!=='Explore a change') throw new ProcessCatalogError('conflict')
+    if(step && (row.simulation || !row.identity || row.gaps.length || review.reasons.length || !review.aligned ||
+      review.reading===null || !row.sample.trace.records.some(record=>record.events.some(event=>event.step===step))))
+      throw new ProcessCatalogError('conflict')
     return {...input,recorded:review.recorded,simulation:row.simulation,
       contextual:row.simulation || !!row.gaps.length || !!review.reasons.length || review.reading===null}
   }
@@ -3398,12 +3401,21 @@ export class BlueprintStore {
           if(!entry.before || !entry.after || canonicalJson(entry.before)!==canonicalJson(row.beforeReport) ||
              canonicalJson(entry.after)!==canonicalJson(row.afterReport)) throw new ProcessCatalogError('conflict')
         }
-        const origin=review && this.planOrigin(company,command.processes[0],review)
+        const {assignment}=command
+        if(assignment && !review)throw new ProcessCatalogError('invalid')
+        const origin=review && this.planOrigin(company,command.processes[0],review,assignment?.step)
         const baseline=selectedBaseline(source,command.processes)
         const next:CompanyChange={origin,impact,id:randomUUID(),name:command.name,schedule:command.schedule,baseline,version:1,updated,fingerprint,
           copies:baseline.processes.map(p=>({source:p.source,id:randomUUID(),version:p.version,blueprint:p.blueprint,revision:p.revision})),
           edits:command.policy==='inherit'?[]:baseline.fields.filter(f=>['policy','tolerance'].includes(f.key)&&f.value)
             .map(({key,value})=>({key,value}))}
+        if(assignment){
+          const p=baseline.processes[0]
+          const key=stepRoleKey(p.source,p.blueprint,assignment.step)
+          const role=p.fields.find(field=>field.key===key)
+          if(!role || role.value===assignment.value)throw new ProcessCatalogError('invalid')
+          next.edits.push({key,value:assignment.value})
+        }
         this.database.prepare('INSERT INTO company_changes VALUES (?,?,?)').run(next.id,company,JSON.stringify(next))
       } else {
         const plan=plans.find(p=>p.id===command.id)
