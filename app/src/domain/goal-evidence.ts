@@ -132,6 +132,21 @@ export function caseDetail(row:ReturnType<typeof goalEvidence>[number], index:nu
   return {events,correct:record.correct,deviation:path?.deviation,difference:path?.difference?.description}
 }
 
+// Replay only the responsibility at one step. Keep the path fixed and
+// distinguish cases that reached it from the number of times it ran.
+export function stepWorkload(row:ReturnType<typeof goalEvidence>[number],step:string) {
+  const {records,population}=row.sample.trace
+  if (!row.revisionCurrent || row.simulation || !row.identity || row.gaps.length ||
+    records.length!==population) return
+  let cases=0, visits=0
+  for (const record of records) {
+    const before=visits
+    for (const event of record.events) if(event.step===step) visits++
+    if (visits>before) cases++
+  }
+  if (visits) return {cases,visits,total:records.length}
+}
+
 // An operator report about another deployment is not evidence for this link.
 export function workflowEvidence(entry: TreeEntry, journal: Journal, now: number, url: string) {
   const identity = studioWorkflowIdentity(url)

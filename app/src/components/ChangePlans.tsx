@@ -6,7 +6,7 @@ import { ImpactOrigin } from './OperatingImpact'
 import { OperatingHistory } from './OperatingHistory'
 import { ArrowRight, CopyPlus } from 'lucide-react'
 import { DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS as rates } from '../domain/credit-simulation'
-import { estimateComparison, compareChanges, selectedBaseline, stepRoleKey, validValue, type ChangeView, type CompanyChange, type PlanCommand, type ReviewSource } from '../domain/company-change'
+import { estimateComparison, compareChanges, selectedBaseline, singleRoleReview, stepRoleKey, validValue, type ChangeView, type CompanyChange, type PlanCommand, type ReviewSource } from '../domain/company-change'
 import { requestJson } from '../ui/workbench'
 import { Modal } from '../ui/Controls'
 import './ChangePlans.css'
@@ -14,7 +14,7 @@ import './ChangePlans.css'
 type State = { data: ChangeView; plan?: CompanyChange }
 type Send = (input: PlanCommand) => void
 
-type Step = {id:string; label:string}
+type Step = {id:string; label:string; workload:{cases:number;visits:number;total:number}}
 type Origin = {process:string; review:ReviewSource}
 
 export function ChangePlans({ company, origin, scope, edit, step }: {
@@ -90,12 +90,32 @@ export function ChangePlans({ company, origin, scope, edit, step }: {
             if(plan){browse(false);set({data:state.data,plan})}
           }} scope={scope} edit={edit && !busy ? step=>{leave(true);edit(step)} : undefined} data={state.data} saved={data=>set({data})} mark={mark} wait={wait} busy={busy} back={()=>leave()}/> :
           state.plan ? <Compare key={state.plan.id+':'+state.plan.version} data={state.data} plan={state.plan}
-            roleKey={step && scope ? stepRoleKey(scope.source,scope.blueprint,step.id) : undefined}
+            step={step} roleKey={step && scope ? stepRoleKey(scope.source,scope.blueprint,step.id) : undefined}
             back={()=>leave(!!origin)} fromReview={!!origin} mark={mark} send={load}/> :
             <Choose mark={mark} step={step} scope={scope} origin={origin} data={state.data} send={load} select={plan=>set({...state,plan})}/>}
         </fieldset>}
       </div>
     </Modal>}
+  </>
+}
+
+function RolePreview({step,source,role,change,invalid}:{
+  step:Step;source:string;role:string;change:(value:string)=>void;invalid?:boolean
+}){
+  const {cases,visits,total}=step.workload
+  const next=role.trim()
+  const repeat=visits-cases
+  return <>
+    <p>Current responsibility · {source || 'Unassigned'}</p>
+    <label>Proposed role
+      <input value={role} maxLength={600} aria-invalid={invalid} onChange={e=>change(e.target.value)}/>
+    </label>
+    <section className="cp-replay" aria-label="Role change preview">
+      <strong>{cases} of {total} reported cases reached this step</strong>
+      <p>{visits} {visits===1?'visit':'visits'}{repeat>0 && ' including '+repeat+(repeat===1?' repeat':' repeats')}</p>
+      {next && next!==source.trim() && <p><strong>{next}</strong> would be responsible for {visits===1?'this visit':'these visits'}.</p>}
+      <small>Assumes the same routing. The effect on wait times is unknown.</small>
+    </section>
   </>
 }
 
@@ -116,16 +136,15 @@ function Choose({data,send,select,origin,scope,step,mark}:{mark:(dirty:boolean)=
     if(!source)return <p role="alert">This step is no longer in the design. Refresh the company.</p>
     if(data.plans.length>=30)return <p>Discard an unused plan to make room for another.</p>
     return <>
+      <div className="cp-actions">
+        <button className="button button-primary" disabled={!role.trim() || role.trim()===source.value.trim()}
+          onClick={()=>send({action:'copy',review:origin.review,name,processes:[scope.source],policy:'inherit',
+            fingerprint:data.fingerprint,assignment:{step:step.id,value:role.trim()}})}>Save proposal</button>
+      </div>
       <h3>Who should handle this step?</h3>
-      <p>Current responsibility · {source.value || 'Unassigned'}</p>
-      <label>Proposed role
-        <input value={role} maxLength={600} onChange={e=>{assignRole(e.target.value);mark(!!e.target.value.trim())}}/>
-      </label>
-      <p>This proposal links to the goal review. The operating workflow stays unchanged.</p>
+      <RolePreview step={step} source={source.value} role={role} change={value=>{assignRole(value);mark(!!value.trim())}}/>
       <p>{selected.name} · Blueprint v{scope.revision} · Goals v{origin.review.revision}</p>
-      <button className="button button-primary" disabled={!role.trim() || role.trim()===source.value}
-        onClick={()=>send({action:'copy',review:origin.review,name,processes:[scope.source],policy:'inherit',
-          fingerprint:data.fingerprint,assignment:{step:step.id,value:role.trim()}})}>Save proposal</button>
+      <p>The operating workflow stays unchanged.</p>
     </>
   }
   return <>
@@ -170,7 +189,7 @@ function Choose({data,send,select,origin,scope,step,mark}:{mark:(dirty:boolean)=
   </>
 }
 
-function Compare({plan,data,back,mark,send,fromReview,roleKey}:{roleKey?:string;fromReview:boolean;plan:CompanyChange;data:ChangeView;back:()=>void;mark:(dirty:boolean)=>void;send:Send}) {
+function Compare({plan,data,back,mark,send,fromReview,roleKey,step}:{step?:Step;roleKey?:string;fromReview:boolean;plan:CompanyChange;data:ChangeView;back:()=>void;mark:(dirty:boolean)=>void;send:Send}) {
   const [edits,write]=useState(plan.edits)
   const [owner,sign]=useState('')
   const [accepted,accept]=useState(false)
@@ -190,29 +209,31 @@ function Compare({plan,data,back,mark,send,fromReview,roleKey}:{roleKey?:string;
   }
   const [full,showAll]=useState(false)
   const role=roleKey && !stale && !missing && rows.find(r=>r.key===roleKey)
-  if(role && !full){
+  if(role && step && !full){
     const other=edits.filter(e=>e.key!==role.key)
     const source=role.latest ?? ''
+    const review=!dirty && !plan.reviewedBy && singleRoleReview(plan,role.key)
     return <>
-      <h3>Who should handle this step?</h3>
-      <p>{role.group} · Proposal v{plan.version}{dirty?' · Unsaved changes':' · Saved'}</p>
-      <p>Current responsibility · {source || 'Unassigned'}</p>
-      <label>Proposed role
-        <input maxLength={600} value={role.proposed ?? ''} aria-invalid={invalid}
-          onChange={event=>{
-            const value=event.target.value
-            update(value===source?other:[...other,{key:role.key,value}])
-          }}/>
-      </label>
-      <p>{plan.reviewedBy ? dirty?'Saving changes clears the previous owner review.':'Review recorded by '+plan.reviewedBy :
-        'Review the proposed changes before recording a decision. The operating workflow stays unchanged.'}</p>
       <div className="cp-actions">
         {dirty ? <>
+          <button className="button button-secondary" onClick={()=>update(plan.edits)}>Undo edits</button>
           <button className="button button-primary" disabled={invalid}
             onClick={()=>send({...ref,action:'save',name:plan.name,edits})}>Save proposal</button>
-          <button className="button button-secondary" onClick={()=>update(plan.edits)}>Undo edits</button>
-        </> : <button className="button button-primary" onClick={()=>showAll(true)}>Review full plan</button>}
+        </> : review ?
+          <button className="button button-primary" disabled={!owner.trim() || invalid}
+            onClick={()=>send({...ref,action:'review',owner})}>Record owner review</button> :
+          <button className="button button-primary" onClick={()=>showAll(true)}>Review full plan</button>}
       </div>
+      <h3>Who should handle this step?</h3>
+      <p>{plan.name} · Proposal v{plan.version}{dirty?' · Unsaved changes':' · Saved'}</p>
+      <RolePreview step={step} source={source} invalid={invalid} role={role.proposed ?? ''} change={value=>{
+        update(value===source?other:[...other,{key:role.key,value}])
+      }}/>
+      {review && <label>Review owner<input value={owner} maxLength={160} onChange={e=>sign(e.target.value)}/></label>}
+      <p>{plan.reviewedBy ? dirty?'Saving changes clears the previous owner review.':'Review recorded by '+plan.reviewedBy :
+        review?'This is the only change. Recording a review leaves the operating workflow unchanged.' :
+          'Review the proposed changes before recording a decision. The operating workflow stays unchanged.'}</p>
+      {review && <button className="button button-secondary" onClick={()=>showAll(true)}>Review full plan</button>}
     </>
   }
   const shown=rows.filter(r=>!only || r.local || r.changed)

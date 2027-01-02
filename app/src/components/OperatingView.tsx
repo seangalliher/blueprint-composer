@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
-import { caseDetail, type goalEvidence } from '../domain/goal-evidence'
+import { caseDetail, stepWorkload, type goalEvidence } from '../domain/goal-evidence'
 import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { ReviewSource } from '../domain/company-change'
@@ -27,10 +27,12 @@ export function OperatingView({row,origin,process,design,panel,action,children,d
   const selected=typeof visit==='number'?current?.events[visit]?.step:visit
   const visits=new Set(current?.events.map(e=>e.step))
   const step=current && visits.has(selected??'') && design?.nodes.find(n=>n.id===selected)
-  const propose=origin && step && ['approval','agent','read','action'].includes(step.kind) && trace && process && design &&
+  const workload=row && step && origin && origin.reference===row.reference && origin.stage===row.stage
+    ? stepWorkload(row,step.id) : undefined
+  const propose=workload && origin && step && ['approval','agent','read','action'].includes(step.kind) && trace && process && design &&
     <ChangePlans company={trace.company} origin={{process:process.id,review:origin}}
       scope={{company:trace.company,source:process.id,version:process.version,blueprint:design.id,revision:design.version}}
-      step={{id:step.id,label:step.label}}/>
+      step={{id:step.id,label:step.label,workload}}/>
   return <>
     {panel && createPortal(propose || (available ?
       <button className="desk-add" onClick={()=>follow(!following)}>
