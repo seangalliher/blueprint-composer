@@ -604,7 +604,10 @@ try {
   const inspector=desk.locator('[aria-label="Selected design"]')
   await expect(inspector).toContainText('Finance and the workflow use different invoice limits')
   const cycle=desk.getByRole('group',{name:'Process lifecycle',exact:true})
+  await desk.getByRole('button',{name:'Flag for AP',exact:true}).press('Enter')
+  await expect(inspector).toContainText('Flagged for AP')
   await cycle.getByRole('button',{name:'Deploy',exact:true}).press('Enter')
+  await expect(inspector).toContainText('Flagged for AP')
   await expect(desk.getByRole('button',{name:'Create workflow',exact:true})).toBeDisabled()
   await cycle.getByRole('button',{name:'Design',exact:true}).press('Enter')
   await desk.getByRole('button',{name:'Review fix',exact:true}).press('Enter')
@@ -981,6 +984,35 @@ try {
   await expect(processTrial).toContainText('Retest of trial 3')
   await expect(picker).toHaveCount(0)
   console.log('Company setup compared and adopted Studio price rule revised locally')
+
+  const catalog=(await readLocal('process-catalog')).find(p=>p.blueprintId==='invoice-exception-triage')
+  const sampleCompany=await saveLocal('companies',{name:'Approval example',entity:'',version:1})
+  const example=await saveLocal('companies/adopt',{companyId:sampleCompany.id,companyVersion:1,
+    processId:catalog.id,processVersion:catalog.version,blueprintVersion:(await readLocal('blueprints/'+catalog.blueprintId)).version,
+    owner:'AP',reviewer:'Controller',metric:'Minutes',direction:'reduce',goal:'Review promptly',today:'Manual',changes:'Independent reviewer'})
+  const draft=await readLocal('blueprints/'+example.blueprintId)
+  draft.nodes.find(n=>n.kind==='agent').lane='Invoice analyst'
+  draft.nodes.find(n=>n.kind==='approval').lane='Invoice analyst'
+  await saveLocal('blueprints',draft)
+  await page.goto('http://127.0.0.1:48968/?view=portfolio&section=Home')
+  await page.locator('.studio-company').filter({hasText:'Approval example'}).press('Enter')
+  await page.getByText(/Approval role clash · Invoice exception triage/).first().press('Enter')
+  await expect(page.locator('.approval-role h2')).toContainText('Invoice analyst would review its own work')
+  await button('Review fix').press('Enter')
+  await expect(page.locator('.lane-card[data-clash=true]')).toHaveCount(2)
+  const sources=page.locator('.approval-role .limit-source')
+  await expect(sources).toHaveCount(2)
+  await expect(sources.locator('strong')).toHaveText(['Agent · Invoice analyst','Approval · Invoice analyst'])
+  await field('Approval role').fill('Invoice analyst')
+  await expect(button('Save new role')).toBeDisabled()
+  await field('Approval role').fill('Controller')
+  await button('Save new role').press('Enter')
+  await expect(page.locator('.lane-card[data-clash=true]')).toHaveCount(0)
+  await expect(page.locator('.lane-board')).toContainText('Controller')
+  const corrected=await readLocal('blueprints/'+draft.id)
+  expect(corrected.reviewStatus).toBe('draft')
+  expect(corrected.nodes.find(n=>n.kind==='approval').lane).toBe('Controller')
+  console.log('Independent approval role confirmed on the revised company workflow')
 } finally {
   await browser?.close()
   if (app.exitCode === null) {

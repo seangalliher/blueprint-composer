@@ -78,7 +78,7 @@ function matchesAssignment(store: BlueprintStore, process: ManagedProcess, targe
 }
 
 function checkDeploymentSelection(store: BlueprintStore, process: ManagedProcess, target?: z.infer<typeof deploymentTarget>) {
-  store.checkCompanyPriceRule(process.id)
+  store.checkStudioDesign(process.id)
   if (!target) return
   const linked = process.workflows.some(w =>
     studioWorkflowIdentity(w.url)?.environmentId === target.environmentId.toLowerCase())
@@ -739,6 +739,7 @@ export function registerStudioConnectionRoutes(
     const blueprint = process && store.getBlueprint(process.blueprintId)
     if (!process || !blueprint || !rehearsalGate(blueprint)) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
     const current = () => {
+      store.checkStudioDesign(input.processId)
       return store.getProcess(input.processId)?.version === input.processVersion &&
         store.getBlueprint(process.blueprintId)?.version === input.blueprintVersion
     }

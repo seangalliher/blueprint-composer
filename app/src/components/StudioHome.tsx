@@ -4,6 +4,8 @@ import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
+import { approvalRoles } from '../domain/approval-roles'
+import { ApprovalRoleReview } from './ApprovalRoleReview'
 import { invoiceDesignCheck } from '../domain/invoice-design-check'
 import { InvoiceLimitReview } from './InvoiceDesignCheck'
 import { financePaths } from '../domain/company-design'
@@ -17,7 +19,7 @@ import type { Starter } from '../domain/industry-starters'
 import { CompanyDesign } from './CompanyDesign'
 import type { CompanyView } from '../domain/company-design'
 import { requestJson } from '../ui/workbench'
-import { lazy, Suspense, useEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, useEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint, BootstrapData } from '../domain/contracts'
 import { templateLayers } from '../domain/template-layers'
@@ -108,7 +110,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
   showLayer:(next:CompanyLayer)=>void
   phase:(next:Stage)=>void
   simulate:(p:ManagedProcess,b:Blueprint)=>ReactNode
-  diagram:(p:ManagedProcess,b:Blueprint,clashStep?:string)=>ReactNode
+  diagram:(p:ManagedProcess,b:Blueprint,clashSteps?:ReadonlyMap<string,string>)=>ReactNode
   focusStep:(p:ManagedProcess,id:string)=>void
   build:(p:ManagedProcess)=>void
   directory: Directory
@@ -179,6 +181,26 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
   const adopted=(p:ManagedProcess)=>adoptions.find(a=>a.processId===p.id)
   const shared=records.filter(p=>!adopted(p))
   const local=org ? records.filter(p=>adopted(p)?.companyId===org.id) : []
+  const checks=useMemo(()=>{
+    const rooms=new Map<string,string>()
+    const roles=new Map<string,ReturnType<typeof approvalRoles>>()
+    const limits=new Map<string,ReturnType<typeof invoiceDesignCheck>>()
+    if(org && !library && (stage==='Design' || stage==='Build')){
+      const designs=new Map(blueprints.map(b=>[b.id,b]))
+      for(const a of adoptions){
+        if(a.companyId!==org.id)continue
+        const design=designs.get(a.blueprintId)
+        if(!design)continue
+        const check=approvalRoles(design)
+        roles.set(a.processId,check)
+        const limit=plan?.view && invoiceDesignCheck(plan.view,org.id,a.processId,design.version)
+        limits.set(a.processId,limit)
+        if(check.conflicts.length)rooms.set(a.processId,'Approval role clash')
+        else if(limit?.status==='clash')rooms.set(a.processId,'Invoice limit clash')
+      }
+    }
+    return {rooms,roles,limits}
+  },[org,library,stage,blueprints,adoptions,plan])
   const handoffs=useProcessHandoffs(sample || library?undefined:org,local,blueprints)
   const rehearsal=useHandoffTrace(handoffs.links,!library && layer==='Processes' && !term &&
     (choice?.company!==company || choice.lens==='All') && !blocked?selection:'',local,id=>navigate(company,false,id),
@@ -335,20 +357,37 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
       })}
     </details>
   })
-  const check=!library && current && design && plan?.view && (stage==='Design'||stage==='Build')
-    ? invoiceDesignCheck(plan.view,company,current.id,design.version) : undefined
-  const clash=check?.status==='clash'
-  const decision=clash?check.step?.id:undefined
+  const check=current && checks.limits.get(current.id)
+  const roles=current && checks.roles.get(current.id)
+  const roleClash=!!roles?.conflicts.length
+  const clash=roleClash || check?.status==='clash'
+  const marks=new Map<string,string>()
+  for(const conflict of roles?.conflicts ?? []){
+    marks.set(conflict.approval.id,'Approval role clash')
+    for(const step of conflict.preparers)marks.set(step.id,'Approval role clash')
+  }
+  if(check?.status==='clash' && check.step)marks.set(check.step.id,'Invoice limit clash')
+  const inspectStep=(step:string)=>{
+    if(current){focusStep(current,step);showWorkflow(true);mapView(false)}
+  }
+  const refreshDesign=()=>{inspectorRef.current?.scrollTo({top:0});reloadBuild(n=>n+1);refresh()}
   const checkKey=JSON.stringify([company,current?.id,design?.version,plan?.view?.fingerprint,plan?.revision?.version,stage,buildRefresh])
   const inspector=<section ref={inspectorRef} aria-label="Selected design">
         {current && design ? <>
           <strong>{current.businessArea} · Blueprint v{design.version}</strong>
-          <h2>{check?.rule.linked && check.status!=='aligned'?check.title:current.name}</h2>
-          {check && plan?.view && (check.status==='aligned'
+          {roleClash && org && roles ? <ApprovalRoleReview
+            key={JSON.stringify([company,org.version,current.id,current.version,design.id,design.version,stage,buildRefresh])}
+            company={org} process={current} design={design} roles={roles} view={plan?.view}
+            reviewer={adopted(current)?.reviewer ?? ''} panel={checkActions}
+            inspect={inspectStep} refresh={refreshDesign} blocked={blocked}/>
+            : <h2>{check?.rule.linked && check.status!=='aligned'?check.title:current.name}</h2>}
+          {roles?.unknown && <p role="status">{roles.unknown}</p>}
+          {roleClash && check?.rule.blocked && <p>{check.title}. Review the limit after the approval.</p>}
+          {!roleClash && check && plan?.view && (check.status==='aligned'
             ? <p role="status">{check.title} at {check.process.priceRule}%. Local design only{check.saved.reviewed?'.':' · Awaiting review.'}</p>
             : <InvoiceLimitReview key={checkKey} check={check} view={plan.view} blocked={blocked} panel={checkActions}
-                settings={()=>setSetup({key:'tolerance'})} refresh={()=>{reloadBuild(n=>n+1);refresh()}}
-                inspect={()=>{if(check.step){focusStep(current,check.step.id);showWorkflow(true);mapView(false)}}}/>)}
+                settings={()=>setSetup({key:'tolerance'})} refresh={refreshDesign}
+                inspect={()=>{if(check.step)inspectStep(check.step.id)}}/>)}
           {stage==='Build' && !library && plan?.view && foundation?.core?.mode==='New company' &&
             bundle?.collection.id==='vendor-invoice-exceptions' && <CompanyInvoiceCheck
               key={JSON.stringify([current.id,design.version,plan.view.fingerprint,plan.revision?.version,plan.view.buildProgress])}
@@ -357,7 +396,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
           {requirements?.problems.map(problem=><p role="alert" key={problem}>{problem}</p>)}
           {!library && stage==='Simulate' && <div ref={placeAssumptions}/>}
           {!library && <ProcessLifecycle key={current.id} stage={stage} process={current} design={design}
-            company={company} blocked={blocked} policyBlocked={check?.rule.blocked} open={open} build={()=>build(current)}
+            company={company} blocked={blocked} policyBlocked={roleClash || !!roles?.unknown || check?.rule.blocked} open={open} build={()=>build(current)}
             simulate={stage==='Simulate' && simulate(current,design)}/>}
           {!library && related.has(current.id) && <RoomContents items={related.get(current.id)!} choose={chooseObject} lens={mode.lens}/>}
           {library && bundle?.collection.id==='vendor-invoice-exceptions'
@@ -737,13 +776,13 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
                     ? 'Proposed process. The sandbox tests only the checks you select.'
                     : 'Planned steps. Check Workflows for deployment status.'}</span>
                 </div>
-                {diagram(current,design,decision)}
+                {diagram(current,design,marks.size?marks:undefined)}
               </section>
               : showMap && !scopedMatches.length ? <div className="desk-empty">No processes to map yet</div>
               : showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={focusedRoom} choose={select} failed={handoffs.failed}/>
               : <>
               <h2 className="sr-only">Business areas and processes</h2>
-              {spatial ? <CompanyCutaway clash={clash?current?.id:undefined} company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
+              {spatial ? <CompanyCutaway clash={checks.rooms.size?checks.rooms:undefined} company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
                 (!rehearsal.active || rehearsal.leg?.id===l.id) &&
                 (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} highlight={areaFocus} focusAreas={focusAreas} local={local} designs={blueprints} areas={areas} showPlanned={showPlanned} visible={scopedMatches} selected={focusedRoom} select={select} inspect={overview}/>
               : <div className="desk-plan">{areaList.map(area=>{
@@ -751,7 +790,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
                 if(showPlanned && !groups.includes(area))return <section key={area}>
                   <button aria-pressed={areaFocus===area} onClick={()=>overview(area)}><Layers/>{area} · No processes yet</button></section>
                 return inArea.length>0 && <section key={area}><h3>{area}</h3>{inArea.map(p=>
-                  <button key={p.id} data-clash={clash && p.id===current?.id} aria-pressed={p.id===focusedRoom} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{clash && p.id===current?.id && 'Invoice limit clash · '}{p.ownerRole}{counts.has(p.id) && <b> · {overlay.name} · {counts.get(p.id)}</b>}</small></span></button>)}</section>
+                  <button key={p.id} data-clash={checks.rooms.has(p.id)} aria-pressed={p.id===focusedRoom} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{checks.rooms.has(p.id) && checks.rooms.get(p.id)+' · '}{p.ownerRole}{counts.has(p.id) && <b> · {overlay.name} · {counts.get(p.id)}</b>}</small></span></button>)}</section>
               })}</div>}
               </>}
           </>:<div className="desk-empty">
@@ -786,6 +825,8 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
         </section>:object?<ObjectInspector item={object} select={select} step={(p,id)=>open(p,'Blueprint',id)}/>:selection?inspector:<section className="desk-overview" aria-label="Selected design">
           <strong>{floor?'Business area':org?.entity?'Legal entity · '+org.entity:'Company · Local model'}</strong>
           <h2>{floor || companyName}</h2>
+          {scopedMatches.filter(p=>checks.rooms.has(p.id)).map(p=>
+            <button key={p.id} onClick={()=>select(p.id)}>{checks.rooms.get(p.id)} · {p.name}{plan?.view?.ownerFlags?.some(flag=>flag.process===p.id && flag.revision===blueprints.find(b=>b.id===p.blueprintId)?.version) && ' · Flagged'}<ArrowRight/></button>)}
           {floor && planned.some(path=>path===floor) && <button onClick={()=>inspectSettings(floor)}>Review planned settings</button>}
           {local.length>0 && planned.length>0 && <button onClick={()=>{overview();reviewPlan(!seePlan)}}>{seePlan?'Show processes':'Finance configuration'}</button>}
           {planned.length>0 && !floor && !local.length && <p>Local company design · {planned.length} planned paths</p>}

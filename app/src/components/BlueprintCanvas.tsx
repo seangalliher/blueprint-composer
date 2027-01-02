@@ -46,7 +46,7 @@ import { LayerMenu } from './LayerMenu'
 import { useLayer } from './MapLayers'
 const edgeTypes = { overview: StageRoute }
 
-function FlowTool({ clashStep, blueprint, selectedId, onSelect, embedded, studio }: { clashStep?:string; embedded?:boolean; studio?:boolean; blueprint: Blueprint; selectedId: string; onSelect: (id: string) => void }) {
+function FlowTool({ clashSteps, blueprint, selectedId, onSelect, embedded, studio }: { clashSteps?:ReadonlyMap<string,string>; embedded?:boolean; studio?:boolean; blueprint: Blueprint; selectedId: string; onSelect: (id: string) => void }) {
   const [direction, setDirection] = useState<'LR' | 'TB'>('LR')
   const [display, setDisplay] = useState<'overview' | 'graph' | 'list'>('overview')
   const [zoom, setZoom] = useState(100)
@@ -61,7 +61,7 @@ function FlowTool({ clashStep, blueprint, selectedId, onSelect, embedded, studio
   const dim=(id:string)=>overlay?.lens && !overlay.hits.has(id)
   const nodes = graph.nodes.map(node => ({
     ...node,
-    className:clashStep && (node.id===clashStep || node.data.members?.some(m=>m.id===clashStep))?'limit-conflict':dim(node.id) && !node.data.members?.some(m=>!dim(m.id))?'map-dim':node.className,
+    className:clashSteps && (clashSteps.has(node.id) || node.data.members?.some(m=>clashSteps.has(m.id)))?'limit-conflict':dim(node.id) && !node.data.members?.some(m=>!dim(m.id))?'map-dim':node.className,
     selected: node.id === selectedId || Boolean(node.data.members?.some(member => member.id === selectedId)),
     data: { ...node.data, onExpand: () => { selectNode(node); setDisplay('graph') } },
   }))
@@ -159,9 +159,9 @@ function FlowTool({ clashStep, blueprint, selectedId, onSelect, embedded, studio
       ) : (
         <ol className="step-list" aria-label="Process steps">
           {blueprint.nodes.map((node, index) => (
-            <li className={dim(node.id)?'map-dim':undefined} key={node.id}><button data-clash={clashStep===node.id || undefined} className={`step-list-button ${selectedId === node.id ? 'is-selected' : ''}`} onClick={() => onSelect(node.id)} aria-pressed={selectedId === node.id}>
+            <li className={dim(node.id)?'map-dim':undefined} key={node.id}><button data-clash={clashSteps?.has(node.id) || undefined} className={`step-list-button ${selectedId === node.id ? 'is-selected' : ''}`} onClick={() => onSelect(node.id)} aria-pressed={selectedId === node.id}>
               <span className="step-number mono">{String(index + 1).padStart(2, '0')}</span><KindIcon kind={node.kind} size={19} />
-              <span><strong>{node.label}</strong>{clashStep===node.id && <small>Invoice limit clash</small>}<small>{node.lane} <span aria-hidden="true">/</span> {nodeKinds[node.kind].label}</small><span className="step-description">{node.description}</span>
+              <span><strong>{node.label}</strong>{clashSteps?.has(node.id) && <small>{clashSteps.get(node.id)}</small>}<small>{node.lane} <span aria-hidden="true">/</span> {nodeKinds[node.kind].label}</small><span className="step-description">{node.description}</span>
                 {node.kind === 'agent' && <small>{agentModelSummary(blueprint, node)}</small>}
                 {blueprint.edges.filter(edge => edge.from === node.id).map(edge => <span className="step-connection" key={edge.id}><ArrowRight size={12} />{edge.label ? `${edge.label}: ` : ''}{blueprint.nodes.find(target => target.id === edge.to)?.label ?? 'Unresolved step'}</span>)}
               </span>
@@ -174,6 +174,6 @@ function FlowTool({ clashStep, blueprint, selectedId, onSelect, embedded, studio
   )
 }
 
-export function BlueprintCanvas(props: { clashStep?:string; embedded?:boolean; studio?:boolean; blueprint: Blueprint; selectedId: string; onSelect: (id: string) => void }) {
+export function BlueprintCanvas(props: { clashSteps?:ReadonlyMap<string,string>; embedded?:boolean; studio?:boolean; blueprint: Blueprint; selectedId: string; onSelect: (id: string) => void }) {
   return <ReactFlowProvider><FlowTool {...props} /></ReactFlowProvider>
 }

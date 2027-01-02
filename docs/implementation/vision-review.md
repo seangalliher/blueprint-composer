@@ -55,6 +55,16 @@ Check an ambiguous link and a missing link separately. Neither proves a
 match. Only explicit links govern deployment under AD-0053. Cross-company
 access (screen 17) requires a separate check.
 
+For approval roles, give the preparer and the required approval the same
+role. Also test a missing role and a separate branch with no path to the
+approval. Compare the room, highlighted steps and local correction with
+screen 6. Flag the clash, reopen the same revision and confirm the block
+remains. Flags live in the local workspace. They send no message and carry
+no authority. Move the approval to an independent role and verify the
+workflow redraws and the old flag stays with the prior revision. Lane labels
+describe design responsibilities only. A corrected design still needs an
+independent review of actual identities and permissions under AD-0003.
+
 ## Questions for reviewers
 
 - Can a functional owner find the company, process or object in the explorer, navigate by business area or object type and return to the same selection? Does the canvas remain central? Are the same tasks available by keyboard and without WebGL?

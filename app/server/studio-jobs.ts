@@ -51,6 +51,7 @@ export class StudioDraftWorker {
     const process = this.store.getProcess(request.processId)
     const blueprint = process && this.store.getBlueprint(process.blueprintId)
     if (!process || !blueprint) throw new ApiError('NOT_FOUND')
+    this.store.checkStudioDesign(process.id)
     const configuredUrl = this.configuration && validateGeneratorUrl(this.configuration.workflowUrl)
     const identity = configuredUrl && studioWorkflowIdentity(configuredUrl)
     const targetScope = identity && validateBrowserEndpoint(this.configuration!.browserEndpoint)
