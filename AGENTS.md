@@ -46,6 +46,16 @@ The browser checks in `app/src/ui/*.browser.test.ts` are opt-in. See
   affects.
 * Record a cross-cutting decision in an ADR before implementing it.
 
+## Design review
+
+Use the maintainer's Company Composer prototype (Review 10) as the design for
+user-facing changes. Match the layout, spacing, type, color and visual
+hierarchy of the corresponding screen. Preserve the working tree, canvas
+selection, keyboard navigation and scope. See the
+[visual acceptance check](docs/implementation/vision-review.md#visual-acceptance-check)
+before proposing a change. Keep private study files and customer data out
+of the public repository.
+
 ## Theming
 
 * `app/src/index.css` is the only place that defines colors. It declares the
@@ -55,9 +65,8 @@ The browser checks in `app/src/ui/*.browser.test.ts` are opt-in. See
   colors, another token prefix, or another palette.
 * The `theme` query parameter (`light` or `dark`) overrides the operating system
   setting.
-* This repository's theme takes precedence over any skill, template, or scaffold
-  that prescribes a different palette, token prefix, font stack, or theme
-  parameter.
+* Express the Company Composer prototype's styling through the shared tokens.
+  Preserve theme selection, accessible contrast and responsive layouts.
 * `app/src/ui/theme.test.ts` enforces these rules, including text contrast.
 
 ## Copilot Studio transports

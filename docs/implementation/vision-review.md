@@ -9,6 +9,18 @@ Use [AD-0124](../architecture/decisions/AD-0124-company-composer-vision.md) as t
 | Pull request | Link the issue and decision, show the affected path working and document remaining gaps. Test the opposite case where an incorrect result would mislead someone. |
 | Release | Walk the installed product from blueprint selection through verified operation and reopening. Compare actual results to the release gate. Record unresolved issues, owner feedback and retests. |
 
+## Visual acceptance check
+
+For each changed screen, compare the working app on the left with the corresponding Company Composer prototype on the right. Capture both at 1440 × 900 with the same company, selection and stage. Use synthetic examples. Record the comparison and any intentional differences in the PR. Keep private references local. Check narrow layouts, keyboard access and dark mode separately.
+
+1. What should the owner understand within five seconds? Use that sentence as the details title. Design can use the name of the selected object.
+2. Where is it happening? Keep the building, room or workflow in view. A strategy map or a deployment change list can answer a more specific question.
+3. What can the owner do next? Put one primary action at the top right. Keep selection separate from editing, connection and deployment.
+4. Use company terms. Remove repeated descriptions, states and buttons. Include a number only when it supports the decision and has a source.
+5. Compare hierarchy, type, color and spacing visually. Automated interaction checks are still required.
+
+For Operate, compare with Monitor in Review 10. In the isolated Summit Pumps example, label the workspace **Sample data**, show the affected room and explain the missed goal. Offer **Follow a case**. Real companies without evidence show **No results yet**, a neutral model and a next step appropriate to the actual state. Never infer a live measurement from a sample, a plan or a simulation.
+
 ## Questions for reviewers
 
 - Can a functional owner find the company, process or object in the explorer, navigate by business area or object type and return to the same selection? Does the canvas remain central? Are the same tasks available by keyboard and without WebGL?
