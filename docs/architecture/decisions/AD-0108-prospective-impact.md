@@ -1,11 +1,15 @@
 ---
 title: Save a measurement plan before rollout
-status: Proposed
+status: Accepted
 ---
 
 # AD-0108 · Prospective operating baselines
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob b9f614091dc674b6e0f651fac6fa6395a931eaf5
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
 - Delivery status: Proposed for #118 and #141
 - Dependencies: AD-0105 and AD-0107
 

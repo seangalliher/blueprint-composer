@@ -1,11 +1,15 @@
 ---
 title: Inspect the exact design referenced by an operating report
-status: Proposed
+status: Accepted
 ---
 
 # AD-0092 · Follow an operating report to its process and blueprint
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 8fd016e58c39a746cfac0d1cc1f8d71ecdddc413
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
 - Delivery status: Proposed for #141 and #124
 - Dependencies: AD-0086 and the existing local revision journals
 

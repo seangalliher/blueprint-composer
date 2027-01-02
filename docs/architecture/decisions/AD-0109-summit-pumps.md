@@ -1,16 +1,20 @@
 ---
 title: Use Summit Pumps as the shared reference company
-status: Proposed
+status: Accepted
 ---
 
 # AD-0109 · One reference company across the library, website and Composer
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 151839edbd4258d5a71a65b2bfd9de309df86093
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: AD-0124 and #168 set the release path, which includes a Finance company. They replace the older path from a procedure or catalog process alone.
 - Delivery status: Reference data and adoption work delivered in #150, #152 and #154. Cross-surface validation remains open.
 - Dependencies: AD-0098 and AD-0084
 
-The maintainer chose Summit Pumps as the shared company. Formal review
-of this document revision remains pending.
+The maintainer chose Summit Pumps as the shared company.
 
 **Delivery** — Direction accepted. The [public Explorer](https://companycomposer.com/?explore=CO-101#model) is an illustrative prototype. The [packaged Summit Pumps example](../../../samples/company-models/summit-pumps.blueprint.json) and the offline study provide evidence for separate parts of the design. Neither establishes that the installed app has the full public experience.
 

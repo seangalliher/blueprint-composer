@@ -1,6 +1,6 @@
 ---
 title: Linked process templates for companies
-status: Proposed
+status: Accepted
 ---
 
 # AD-0046 · Reuse a set of company processes
@@ -9,6 +9,11 @@ Link [company portfolios](AD-0028-company-portfolio.md) to shared process
 revisions before planning deployment under [AD-0043](AD-0043-deployment-review.md).
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 5165dc34f8a8f8ba203e7c44ffc0e70ee13cdc4d
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: Exchanging templates is covered by AD-0070 and building a company by AD-0123. Updates across companies are tracked in #231.
 - Delivery status: Local process templates implemented. No remote provisioning.
 - Dependencies: Company adoptions and versioned shared processes.
 

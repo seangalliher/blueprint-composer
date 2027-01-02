@@ -17,6 +17,11 @@ and evidence in the issue or PR. If the design would depart from an accepted
 decision, pause that part and seek maintainer review before implementing it.
 Continue independent aligned work.
 
+Work toward whole journeys, in the order given in
+[the roadmap](https://github.com/seangalliher/blueprint-composer/issues/1). Issue #222 is
+the end-to-end test. Before calling a screen done, walk the journey it belongs to from
+start to finish and fix what breaks the flow between screens.
+
 ## Layout
 
 * `app/src` is the React client, built with Vite.

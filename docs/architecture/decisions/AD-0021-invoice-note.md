@@ -1,12 +1,17 @@
 ---
 title: AD-0021 Supervised invoice note
-status: Proposed
+status: Accepted
 description: Connect one manual sandbox workflow to Finance and a named human reviewer.
 ---
 
 # AD-0021 Supervised invoice note
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob aeb1205893556424a6118fc68e72eeb2163c3a12
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: This records one past, specific authorization. Accepting it allows no new write to Finance or Studio.
 - Delivery status: Sandbox trial only
 - Dependencies: AD-0014 and AD-0020
 

@@ -1,11 +1,15 @@
 ---
 title: Map existing Studio workflows to company processes
-status: Proposed
+status: Accepted
 ---
 
 # AD-0076 · Map workflows from either direction
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 083de047d2cf3ade208f716b1ae8e820404eda9e
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
 - Delivery status: Proposed for #133
 - Dependencies: AD-0068, versioned process catalog and company directory
 

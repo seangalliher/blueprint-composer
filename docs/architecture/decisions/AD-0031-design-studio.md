@@ -1,11 +1,16 @@
 ---
 title: One process model across design, build and operation
-status: Proposed
+status: Accepted
 ---
 
 # AD-0031 · Blueprint Composer design studio
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 0eb09d5c80bde3b0ba0226d64df8d7262c89ba99
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: AD-0124 settles two points left open here: deploying and operating are part of the product, and the optional 3D view is included. Economics and operations are no longer only design studies.
 - Delivery status: In progress. Alpha 12 implements the unified editing workspace (#13).
   Alpha 13 connects the portfolio, map and implementation links (#99).
   Selection and layer state belong to the current visit and process. Credit

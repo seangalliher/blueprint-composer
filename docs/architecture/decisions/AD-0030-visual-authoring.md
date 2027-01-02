@@ -1,11 +1,15 @@
 ---
 title: Visual blueprint authoring
-status: Proposed
+status: Accepted
 ---
 
 # AD-0030 · Visual blueprint authoring
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 9db10a2736499c44e8f7a3a7c2483df4c6e68cb3
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
 - Delivery status: In progress
 - Dependencies: AD-0028, AD-0029
 

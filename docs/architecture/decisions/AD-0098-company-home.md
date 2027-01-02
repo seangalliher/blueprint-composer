@@ -1,11 +1,16 @@
 ---
 title: Start with a company and preserve its design context
-status: Proposed
+status: Accepted
 ---
 
 # AD-0098 · Company Home and contextual blueprint adoption
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 43c5a8046144ad62de0f21c0a6f4ab711a3f9e4a
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: AD-0124 brings simulation and operations into the same model. They are not separate studies.
 - Delivery status: Proposed for #147, #148 and #129
 - Dependencies: Company directory, process adoption, shared library and portfolio routes
 

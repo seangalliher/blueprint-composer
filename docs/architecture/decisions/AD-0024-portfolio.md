@@ -1,12 +1,17 @@
 ---
 title: AD-0024 Portfolio and desktop prototype
 description: Give the same process views to real and sample organizations.
-status: Proposed
+status: Accepted
 ---
 
 # AD-0024 Portfolio and desktop prototype
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 1f77f4503fc15b7469e7d9c4b9657d3faf94d377
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: AD-0025 replaces the separate window process and data folder described here.
 - Delivery status: Prototype
 - Dependencies: AD-0022 and AD-0023
 

@@ -1,11 +1,16 @@
 ---
 title: Compare adopted invoice routing with linked requirements
-status: Proposed
+status: Accepted
 ---
 
 # AD-0053 · Respect the company price requirement
 
 - Human decision owner: Project maintainer
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 1988b92ee924ec8c1cda80c97a8a4310b9083918
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: A tailored process cannot use the policy switch yet. This limit covers the first slice, not the direction in AD-0124.
 - Delivery status: Supplied-data invoice policies and Studio MCP draft authoring
 - Dependencies: [AD-0052](AD-0052-invoice-simulation.md)
 

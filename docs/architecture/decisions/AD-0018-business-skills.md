@@ -1,15 +1,20 @@
 ---
 title: AD-0018 Business Skills
 description: One reviewed business skill model, authored from process documents and exported to the places that run skills, with what each target keeps stated.
-status: Proposed
+status: Accepted
 ms.date: 2026-12-18
 ---
 
 # AD-0018: Business Skills
 
-- Status: Proposed (awaiting accountable human acceptance)
+- Status: Accepted
 - Priority: P1
 - Human decision owner: Sean Galliher (@seangalliher)
+- Decision status: Accepted by Sean Galliher (project owner) on 2027-01-01
+- Reviewed revision: commit 3cea8fd3c15657fafce89b0a1c8df418d9daa712, file blob 9b9f4cd56cbd4469d58b20dfb9a77916f53755fc
+- Reason: Accepted as direction, together with the other proposed decisions that fit AD-0124. Acceptance does not verify delivery or authorize access, live writes, publishing or production use.
+- Recorded by: an AI coding assistant that reviewed each proposed decision against AD-0124, on the project owner's explicit instruction to accept them as a set.
+- Acceptance note: Skills are exported as files and installed by a person. This limit covers the first slice, not the direction in AD-0124.
 - Delivery status: Local authoring, review and four file exports implemented for [#7](https://github.com/seangalliher/blueprint-composer/issues/7). Plugin packaging is tracked under #8.
 - Dependencies: AD-0002 versioned process knowledge; AD-0003 human authority and review; AD-0008 interoperable process packs
 
