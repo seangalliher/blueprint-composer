@@ -316,7 +316,7 @@ describe('sandbox invoice record review',()=>{
   const status={dataAreaId:'NW02',Num:'SB-1',PurchId:'PO-2',VendInvoiceSaveStatus:'Pending',ParmJobStatus:'ContainErrors'}
   const line={dataAreaId:'NW02',PurchaseOrderNumber:'PO-2'}
   const good=[[header],[status],[line]]
-  function prepareReader(rows:unknown[]=good){
+  function prepareReader(rows:unknown[]=good,metadata:Record<string,unknown>={}){
     const calls:string[]=[]
     const reader:typeof fetch=async(url,options)=>{
       const {id,params}=JSON.parse(String(options?.body))
@@ -324,7 +324,7 @@ describe('sandbox invoice record review',()=>{
       expect(params.name).toBe('data_find_entities_sql')
       expect(params.arguments.companyId).toBe('NW02')
       calls.push(params.arguments.sqlExpression)
-      return Response.json({id,jsonrpc:'2.0',result:{content:[{type:'text',text:JSON.stringify({Result:{Value:rows[id-3]}})}]}})
+      return Response.json({id,jsonrpc:'2.0',result:{content:[{type:'text',text:JSON.stringify({Result:{Value:rows[id-3],...metadata}})}]}})
     }
     const run=(valid=()=>true,input=keys)=>reviewInvoiceRecords(target,after,input,'test',new AbortController().signal,valid,reader)
     const collisions=(valid=()=>true)=>checkInvoiceCollisions(target,after,'test',new AbortController().signal,valid,reader)
@@ -333,6 +333,26 @@ describe('sandbox invoice record review',()=>{
     const receipt=(valid=()=>true)=>reviewInvoiceRecords(target,after,keys,'test',new AbortController().signal,valid,reader,'withReceipt')
     return {calls,run,collisions,identity,marker,receipt}
   }
+  it('ignores a valid citation on invoice lookups without treating it as a receipt, note or collision',async()=>{
+    const link={Url:'https://example.invalid/private',Label:'Private'}
+    const metadata={DeepLinks:[link]}
+    const draft={...header,InvoiceAccount:'private',HeaderReference:'private'}
+    const pending={...status,InvoiceAccount:'private'}
+    const sample={...line,OrderedPurchaseQuantity:10,PurchasePrice:25}
+    const lookup=prepareReader([[draft],[pending],[sample],[]],metadata)
+    expect(await lookup.receipt()).toBe('receiptUnseen')
+    expect(lookup.calls).toHaveLength(4)
+    expect(lookup.calls.join(' ')).not.toContain('private')
+    expect(await prepareReader([[draft],[pending],[line],[]],metadata).marker()).toBe('markerUnseen')
+    expect(await prepareReader([[],[],[]],metadata).collisions()).toEqual({vendor:false,order:false,invoice:false})
+    expect(await prepareReader(good,{DeepLinks:[]}).run()).toBe('matched')
+    expect(await prepareReader([[{...header,dataAreaId:'OTHER'}]],metadata).run()).toBe('header')
+    for(const extra of [{DeepLinks:[link,link]},{DeepLinks:[{Label:'private'}]},{...metadata,NextLink:'private'}]){
+      const invalid=prepareReader(good,extra)
+      await expect(invalid.run()).rejects.toThrow()
+      expect(invalid.calls).toHaveLength(1)
+    }
+  })
   it('checks only the fixed sample values and receipt keys after private invoice identity matches',async()=>{
     const draft={...header,InvoiceAccount:'private',HeaderReference:'private'}
     const pending={...status,InvoiceAccount:'private'}
