@@ -34,7 +34,6 @@ import { Modal } from '../ui/Controls'
 import { ExecutionPlan } from './ExecutionPlan'
 import { Attribution, BlueprintLibrary } from './BlueprintLibrary'
 import { executionPlan, type Cadence } from '../domain/execution-plan'
-import { BusinessCatalog } from './BusinessCatalog'
 import {InvoiceTask} from './InvoiceTask'
 import { SkillEditor } from './SkillEditor'
 import { CookbookTask } from './CookbookTask'
@@ -642,7 +641,9 @@ export function Portfolio() {
     if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'})}
   }
   const settingsPage=['Settings','Connections','Diagnostics'].includes(page)
-  const inDesk=!!destination && (page==='Blueprint library' || settingsPage)
+  const catalogRoute=page==='Business Process Catalog'
+  const inLibrary=page==='Blueprint library'||catalogRoute
+  const inDesk=!!destination && (inLibrary || settingsPage)
   const settings=settingsPage && <>
           <div className="settings-heading"><div role="group" aria-label="Settings sections" className="settings-sections">
             {(['Settings','Connections','Diagnostics'] as const).map(section=>
@@ -662,10 +663,12 @@ export function Portfolio() {
           {page==='Connections' && !sample && <FinanceMapping/>}
           {page === 'Diagnostics' && <article><h2>Workspace diagnostics</h2>{sample ? <p>Exit the sample organization to check your setup.</p> : <Suspense fallback="Checking setup…"><Setup refreshToken={refresh}/></Suspense>}</article>}
   </>
-  const libraryContent=page==='Blueprint library' && <>
+  const libraryContent=inLibrary && <>
+    {catalogRoute && destination && <p>Save a shared design, then review it for {companyLabel(destination)}.</p>}
             {destination && view.libraryOrigin?.company===destination.id &&
               <button className="pf-link" onClick={()=>returnToCompany(destination.id)}><ArrowLeft/>Back to {companyLabel(destination)}</button>}
-            {!sample && <button className="pf-library-add" onClick={()=>go({page:'Home',company:view.company==='shared'?'':view.company,homeLibrary:true,libraryOrigin:view.libraryOrigin})}>Add a shared process to a company</button>}<BlueprintLibrary visit={reviewShared} destination={{active:destination?destination.id:undefined,companies:directory.companies,refresh:()=>reload(x=>x+1),visit:company=>{reload(x=>x+1);go({page:'Home',company})}}} initialSummit={view.summitTour} initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
+            {!sample && <button className="pf-library-add" onClick={()=>go({page:'Home',company:view.company==='shared'?'':view.company,homeLibrary:true,libraryOrigin:view.libraryOrigin})}>{destination?'Add a shared process to a company':'Company blueprints and shared processes'}</button>}
+            <BlueprintLibrary key={JSON.stringify([catalogRoute,search])} initialMap={catalogRoute} initialQuery={catalogRoute?search:undefined} visit={reviewShared} destination={{active:destination?destination.id:undefined,companies:directory.companies,refresh:()=>reload(x=>x+1),visit:company=>{reload(x=>x+1);go({page:'Home',company})}}} initialSummit={view.summitTour} initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
             ? starterKeys.filter(key=>matches(['Industry company template',starters[key].label,starters[key].reference,starters[key].template,starters[key].process,'Source to pay invoice'].join(' '))).map(key=>
               <button key={key} className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView(key)}>
                 <Building2/><span>{starters[key].label}<small>{starters[key].process} and invoice exception review</small></span>Preview template
@@ -681,7 +684,7 @@ export function Portfolio() {
   const useDesk=!!context || page==='Home'
   const enterprise=!sample && page==='Home' && view.enterprise!==undefined && !view.company
   const companyHome=!sample && ready && !enterprise && !context && !view.company && directory.companies.length>0 &&
-    (page==='Home' || settingsPage || page==='Help & tours' || page==='Blueprint library')
+    (page==='Home' || settingsPage || page==='Help & tours' || inLibrary)
   const selectedRoom=process && destination ? process.id : (inDesk && view.libraryOrigin?.company===deskCompany ? view.libraryOrigin.process : view.homeProcess)
   const content=<>
         {destination && page!=='Home' && !view.homeOrigin && !inDesk && <div className="pf-between">
@@ -765,7 +768,7 @@ export function Portfolio() {
         </> : id ? <p>Process unavailable. Return to the portfolio and refresh.</p> : <>
           {page==='Home' && view.returning && <p role="status">{error ?
             'Could not check the current design. Choose Refresh to try again.' : 'Checking the current company design…'}</p>}
-          {!mapHome && !inDesk && page!=='Home' && <div className="pf-between"><h1 {...(page==='Blueprint library'?{id:'library-heading',tabIndex:-1}:{})}>{page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page==='Connections'||page==='Diagnostics' ? 'Settings' : page}</h1>
+          {!mapHome && !inDesk && page!=='Home' && <div className="pf-between"><h1 {...(inLibrary?{id:'library-heading',tabIndex:-1}:{})}>{inLibrary ? 'Blueprint library' : page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page==='Connections'||page==='Diagnostics' ? 'Settings' : page}</h1>
             {['Portfolio','Processes'].includes(page) && actions}</div>}
           {['Portfolio','Processes','Workflows','Agents','Insights'].includes(page) && <>
             {!mapHome && !welcome && totals}
@@ -822,8 +825,6 @@ export function Portfolio() {
               {page==='Insights' && <article><h2>Process outcomes</h2><p>Choose a process to examine outcomes and costs.</p>{rows.map(p => <button key={p.id} className="pf-row" onClick={() => open(p,'Outcomes')}><Target/><span>{p.name}<small>{!sample && label(p)+' · '}{p.outcome.metric}</small></span><em>{sample?'Sample':'Goal'}</em><ChevronRight/></button>)}{!rows.length && noRows}</article>}
             </>}
           </>}
-          {!sample && page==='Business Process Catalog' && <p>{destination ? 'Save a shared design, then review it for '+companyLabel(destination)+'.' : 'These designs are shared across the workspace. Open a process overview to customize it for a company.'}</p>}
-          {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={reviewShared} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={savedShared}/>}
           {!inDesk && libraryContent}
           {page === 'Company model' && !sample && ready && <div className="pf-actions">
             <button onClick={()=>go({page:'Home',company:destination?destination.id:'',homeProcess:destination && processes.some(p=>p.id===modelSelection.processId && companyOf(p)===destination.id)?modelSelection.processId:''})}>
@@ -873,7 +874,7 @@ export function Portfolio() {
                 {score && <Suspense fallback="Opening scorecard…"><Scorecard process={p} blueprint={b} session={sessions[key]} onChange={s=>remember(old=>({...old,[key]:s}))} onClose={()=>setScore(false)}/></Suspense>}
               </article>
             }} previewIndustry={showLibraryView} scope={homeScope} groups={homeGroups}
-            chooseScope={(scope,groups)=>{scopeTo(scope);if(groups)setGroups(groups)}} recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([deskCompany,view.homeLibrary,!!view.returning,page==='Home'||page==='Business Process Catalog'])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
+            chooseScope={(scope,groups)=>{scopeTo(scope);if(groups)setGroups(groups)}} recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([deskCompany,view.homeLibrary,!!view.returning,page==='Home'||catalogRoute])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={deskCompany} library={view.homeLibrary} selection={selectedRoom}
             layer={view.layer} stage={view.stage} simulate={invoiceComparison}
             diagram={(p,b)=><ProcessDiagram key={revisionKey(p)} blueprint={b} trail={trail(p)}
@@ -910,7 +911,7 @@ export function Portfolio() {
               open={(p,company)=>go({page:'Home',company:company ?? view.company,homeProcess:p.id})}/>}
             guide={guide} visit={visitSample} go={(page,catalogQuery='')=>{
               if(page==='Company model' && view.page==='Home' && view.homeProcess) setModelSelection({term:'',processId:view.homeProcess})
-              go({page,company:deskCompany,search:catalogQuery,libraryOrigin:page==='Blueprint library' || page==='Settings'?view.libraryOrigin??browseFromCompany():undefined})
+              go({page,company:deskCompany,search:catalogQuery,libraryOrigin:page==='Blueprint library' || page==='Business Process Catalog' || page==='Settings'?view.libraryOrigin??browseFromCompany():undefined})
             }} open={(p,tab,step,point)=>{
               if(step && tab==='Blueprint') trail(p).update({step,flow:false,lens:undefined})
               open(p,tab)
@@ -930,9 +931,9 @@ export function Portfolio() {
       <nav id={companyHome?'home-navigation':'workspace-navigation'} aria-label="Workspace" className={companyHome?'home-utilities':undefined}>
         {companyHome && <>
           <button aria-current={page==='Home' && !view.homeLibrary?'page':undefined} title="Home" onClick={()=>go({page:'Home',company:''})}><House/><span>Home</span></button>
-          <button title="Enterprise structure" onClick={()=>go({page:'Home',company:'',enterprise:''})}><Network/><span>Enterprise structure</span></button>
+          <button title="Enterprise" onClick={()=>go({page:'Home',company:'',enterprise:''})}><Network/><span>Enterprise</span></button>
         </>}
-        {portfolioMenu.filter(({page:name})=>!companyHome || ['Blueprint library','Settings','Help & tours'].includes(name)).map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={menuLabel(name)} disabled={busy} aria-current={name === page || (name==='Portfolio' && page==='Processes') || (name==='Settings' && (page==='Connections'||page==='Diagnostics')) ? 'page' : undefined} onClick={event => {
+        {portfolioMenu.filter(({page:name})=>name!=='Business Process Catalog' && (!companyHome || ['Blueprint library','Settings','Help & tours'].includes(name))).map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={menuLabel(name)} disabled={busy} aria-current={name === page || (inLibrary && name==='Blueprint library') || (name==='Portfolio' && page==='Processes') || (name==='Settings' && (page==='Connections'||page==='Diagnostics')) ? 'page' : undefined} onClick={event => {
         go({ page: name, ...(name==='Home'?{company:''}:{}), mode: 'Map' })
         if(!event.detail && name==='Blueprint library') requestAnimationFrame(()=>document.getElementById('library-heading')?.focus())
       }}><Icon/><span>{menuLabel(name)}</span></button>)}</nav>
@@ -979,7 +980,7 @@ export function Portfolio() {
         {useDesk ? ready ? desk : <p>Loading workspace…</p> : content}
       </div>
     </main>
-    {libraryView && !sample && (page==='Blueprint library' || (page==='Home' && (view.homeLibrary || startingCompany) && !view.company && !view.homeProcess)) && <Modal title="Company templates" titleId="library-templates" onClose={()=>{if(!busy)showLibraryView(undefined)}}>
+    {libraryView && !sample && (inLibrary || (page==='Home' && (view.homeLibrary || startingCompany) && !view.company && !view.homeProcess)) && <Modal title="Company templates" titleId="library-templates" onClose={()=>{if(!busy)showLibraryView(undefined)}}>
       <CompanyTemplates upload={typeof libraryView==='object'?libraryView:undefined}
         example={typeof libraryView==='string' && libraryView!=='templates'?libraryView:undefined} busy={busy} lock={lock}
         initial={view.company} origins={data.origins} directory={directory} shared={shared} designs={templates}

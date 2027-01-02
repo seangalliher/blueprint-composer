@@ -130,7 +130,7 @@ export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans
     if(parent)(parent.children??=[]).push(node)
     else children.push(node)
   }
-  const root:ModelItem={key:'enterprise',title:'Enterprise structure',icon:Network,note:String(companies.length),children}
+  const root:ModelItem={key:'enterprise',title:'Enterprise',icon:Network,note:String(companies.length),children}
   const count=(s:Section)=>s.key==='type:Workflows'?workflowCount(s.items):String(s.items.length)
   const entries=new Map<string,Entry>()
   const identity=(key:string,entry:Entry)=>(key.startsWith('type:')?'object':key)+':'+JSON.stringify([entry.company,entry.item,entry.process])
@@ -172,7 +172,7 @@ export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans
       <button onClick={home}><House/>Home</button><h1>Entire enterprise</h1>
     </nav><div className="desk-actions"><button aria-label="Refresh" onClick={()=>{refresh();hierarchy.reload();retry(n=>n+1)}}><RefreshCw/></button></div></div>
     <div className="studio-split desk-body" data-layer="Processes">
-      {collapsed && <nav className="desk-shortcuts" aria-label="Enterprise shortcuts"><button aria-label="Enterprise structure" onClick={()=>choose(root)}><Network/></button></nav>}
+      {collapsed && <nav className="desk-shortcuts" aria-label="Enterprise shortcuts"><button aria-label="Enterprise" onClick={()=>choose(root)}><Network/></button></nav>}
       <section id="company-explorer" hidden={collapsed} className="desk-tree" aria-label="Model explorer">
         <h2>Enterprise model</h2>
         <div className="explorer-search"><Search/><input type="search" aria-label="Find in enterprise" placeholder="Find in enterprise" ref={input} value={term} onChange={e=>search(e.target.value)}/><kbd>Ctrl K</kbd></div>
@@ -184,7 +184,7 @@ export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans
       </section>
       <div className="desk-canvas" data-focus-item={active.key}>
         <div className="desk-path" role="group" aria-label="Canvas selection">
-          {selectedId && <><button onClick={()=>choose(root)}>Enterprise structure</button><ArrowRight/></>}
+          {selectedId && <><button onClick={()=>choose(root)}>Enterprise</button><ArrowRight/></>}
           {parent && <><button onClick={()=>choose(parent)}>{parent.title}</button><ArrowRight/></>}
           {entry && section && <><button onClick={()=>choose(section)}>{section.title}</button><ArrowRight/></>}
           <span>{active.title}</span>
