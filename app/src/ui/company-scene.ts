@@ -264,8 +264,8 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
         const selectedRoom=id!==undefined && id===selected
         if(id)anchors.set(id,new Vector3(x,y+(assembled?.58:1.39),z))
         if(id) names.set(id,'Floor '+floor.level+' · '+floor.name+' / Room '+room.number+' · '+room.name)
-        const base=selectedRoom?teal:id?paper:shell
-        const detail=selectedRoom?gold:teal
+        const base=room.clash?token('danger'):selectedRoom?teal:id?paper:shell
+        const detail=room.clash?token('danger'):selectedRoom?gold:teal
         const part=(dx:number,dy:number,dz:number,w:number,h:number,d:number,c:Color,round=false)=>
           put(x+dx,dy,z+dz,w,h,d,c,id,round)
         part(0,.03,0,3.76,.08,assembled?2.49:2.96,base)

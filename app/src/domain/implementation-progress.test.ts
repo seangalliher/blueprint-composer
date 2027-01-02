@@ -223,10 +223,17 @@ it('keeps the ERP stages optional and checks linked workflow target and service 
 })
 
 it('requires an exact step and percentage only for the explicitly linked company workflow',()=>{
-  const process={id:'local',blueprint:'local-b',revision:3,priceRule:1,steps:[{id:'check',label:'Match'}]}
-  const requirements=[{process:'local',blueprint:'local-b',revision:3,step:'check',label:'Match',setting:'tolerance' as const,reason:'Match the price'}]
+  const process={id:'local',blueprint:'local-b',revision:3,priceRule:1,steps:[{id:'step-4',label:'Match',kind:'decision'}]}
+  const requirements=[{process:'local',blueprint:'local-b',revision:3,step:'step-4',label:'Match',setting:'tolerance' as const,reason:'Match the price'}]
   const design = {...draft,requirements,core:{...draft.core!,tolerance:'1.00%'}}
   expect(checkPriceRule(process,design)).toMatchObject({blocked:false,linked:true})
+  const task={...process.steps[0],kind:'task'}
+  expect(checkPriceRule({...process,steps:[task]},design)?.blocked).toBe(true)
+  const wrong={...requirements[0],step:'other'}
+  const two={...process,steps:[...process.steps,{id:'other',label:'Match'}]}
+  for(const links of [[wrong],[...requirements,wrong]]) {
+    expect(checkPriceRule(two,{...design,requirements:links})).toMatchObject({blocked:true,currentInvoiceStep:false})
+  }
   expect(checkPriceRule({...process,revision:4},design)?.blocked).toBe(true)
   expect(checkPriceRule({...process,priceRule:2},design)?.blocked).toBe(true)
   expect(checkPriceRule({...process,priceRule:2,id:'other'},design)).toMatchObject({blocked:false,linked:false})

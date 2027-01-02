@@ -4,6 +4,8 @@ import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
+import { invoiceDesignCheck } from '../domain/invoice-design-check'
+import { InvoiceLimitReview } from './InvoiceDesignCheck'
 import { financePaths } from '../domain/company-design'
 import { FinancePreview } from './FinancePreview'
 import { FinanceModel, type FinanceFocus } from './FinanceModel'
@@ -79,7 +81,7 @@ function Building() {
 
 const SummitOperate=lazy(()=>import('./SummitOperate'))
 
-export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHomeList,panel,outcomes,previewIndustry,scope:homeScope,groups:homeGroups,chooseScope,recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,up,workspace,showLayer,phase,simulate,diagram,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:ScopeProps & {
+export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHomeList,panel,outcomes,previewIndustry,scope:homeScope,groups:homeGroups,chooseScope,recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,up,workspace,showLayer,phase,simulate,diagram,focusStep,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:ScopeProps & {
   panel?:ReactNode
   outcomes:(p:ManagedProcess,b:Blueprint)=>ReactNode
   recentCompany?:string
@@ -106,7 +108,8 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
   showLayer:(next:CompanyLayer)=>void
   phase:(next:Stage)=>void
   simulate:(p:ManagedProcess,b:Blueprint)=>ReactNode
-  diagram:(p:ManagedProcess,b:Blueprint)=>ReactNode
+  diagram:(p:ManagedProcess,b:Blueprint,clashStep?:string)=>ReactNode
+  focusStep:(p:ManagedProcess,id:string)=>void
   build:(p:ManagedProcess)=>void
   directory: Directory
   origins: BootstrapData['origins']
@@ -128,6 +131,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
   const [result,inspectResult]=useState<string>()
   const [term,search]=useState('')
   const [reveal,revealItem]=useState(0)
+  const [checkActions,placeChecks]=useState<HTMLDivElement|null>(null)
   const [operateActions,placeActions]=useState<HTMLDivElement|null>(null)
   const [assumptionsPanel,placeAssumptions]=useState<HTMLDivElement|null>(null)
   const inspectorRef=useRef<HTMLElement>(null)
@@ -331,10 +335,20 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
       })}
     </details>
   })
+  const check=!library && current && design && plan?.view && (stage==='Design'||stage==='Build')
+    ? invoiceDesignCheck(plan.view,company,current.id,design.version) : undefined
+  const clash=check?.status==='clash'
+  const decision=clash?check.step?.id:undefined
+  const checkKey=JSON.stringify([company,current?.id,design?.version,plan?.view?.fingerprint,plan?.revision?.version,stage,buildRefresh])
   const inspector=<section ref={inspectorRef} aria-label="Selected design">
         {current && design ? <>
           <strong>{current.businessArea} · Blueprint v{design.version}</strong>
-          <h2>{current.name}</h2>
+          <h2>{check?.rule.linked && check.status!=='aligned'?check.title:current.name}</h2>
+          {check && plan?.view && (check.status==='aligned'
+            ? <p role="status">{check.title} at {check.process.priceRule}%. Local design only{check.saved.reviewed?'.':' · Awaiting review.'}</p>
+            : <InvoiceLimitReview key={checkKey} check={check} view={plan.view} blocked={blocked} panel={checkActions}
+                settings={()=>setSetup({key:'tolerance'})} refresh={()=>{reloadBuild(n=>n+1);refresh()}}
+                inspect={()=>{if(check.step){focusStep(current,check.step.id);showWorkflow(true);mapView(false)}}}/>)}
           {stage==='Build' && !library && plan?.view && foundation?.core?.mode==='New company' &&
             bundle?.collection.id==='vendor-invoice-exceptions' && <CompanyInvoiceCheck
               key={JSON.stringify([current.id,design.version,plan.view.fingerprint,plan.revision?.version,plan.view.buildProgress])}
@@ -343,7 +357,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
           {requirements?.problems.map(problem=><p role="alert" key={problem}>{problem}</p>)}
           {!library && stage==='Simulate' && <div ref={placeAssumptions}/>}
           {!library && <ProcessLifecycle key={current.id} stage={stage} process={current} design={design}
-            company={company} blocked={blocked} open={open} build={()=>build(current)}
+            company={company} blocked={blocked} policyBlocked={check?.rule.blocked} open={open} build={()=>build(current)}
             simulate={stage==='Simulate' && simulate(current,design)}/>}
           {!library && related.has(current.id) && <RoomContents items={related.get(current.id)!} choose={chooseObject} lens={mode.lens}/>}
           {library && bundle?.collection.id==='vendor-invoice-exceptions'
@@ -614,6 +628,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
         inspectorRef.current?.scrollTo({top:0})
       }}/>}
       <div className="desk-actions"><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
+        {clash && <div ref={placeChecks}/>}
         {operating && <div ref={placeActions}/>}
       </div>
     </div>
@@ -722,13 +737,13 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
                     ? 'Proposed process. The sandbox tests only the checks you select.'
                     : 'Planned steps. Check Workflows for deployment status.'}</span>
                 </div>
-                {diagram(current,design)}
+                {diagram(current,design,decision)}
               </section>
               : showMap && !scopedMatches.length ? <div className="desk-empty">No processes to map yet</div>
               : showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={focusedRoom} choose={select} failed={handoffs.failed}/>
               : <>
               <h2 className="sr-only">Business areas and processes</h2>
-              {spatial ? <CompanyCutaway company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
+              {spatial ? <CompanyCutaway clash={clash?current?.id:undefined} company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
                 (!rehearsal.active || rehearsal.leg?.id===l.id) &&
                 (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} highlight={areaFocus} focusAreas={focusAreas} local={local} designs={blueprints} areas={areas} showPlanned={showPlanned} visible={scopedMatches} selected={focusedRoom} select={select} inspect={overview}/>
               : <div className="desk-plan">{areaList.map(area=>{
@@ -736,7 +751,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
                 if(showPlanned && !groups.includes(area))return <section key={area}>
                   <button aria-pressed={areaFocus===area} onClick={()=>overview(area)}><Layers/>{area} · No processes yet</button></section>
                 return inArea.length>0 && <section key={area}><h3>{area}</h3>{inArea.map(p=>
-                  <button key={p.id} aria-pressed={p.id===focusedRoom} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{p.ownerRole}{counts.has(p.id) && <b> · {overlay.name} · {counts.get(p.id)}</b>}</small></span></button>)}</section>
+                  <button key={p.id} data-clash={clash && p.id===current?.id} aria-pressed={p.id===focusedRoom} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{clash && p.id===current?.id && 'Invoice limit clash · '}{p.ownerRole}{counts.has(p.id) && <b> · {overlay.name} · {counts.get(p.id)}</b>}</small></span></button>)}</section>
               })}</div>}
               </>}
           </>:<div className="desk-empty">

@@ -42,12 +42,14 @@ export function LaneBoard({
   studio = false,
   prices,
   visits,
+  clashStep,
 }: Context & {
   blueprint: Blueprint
   selected: string
   select: (id: string) => void
   studio?: boolean
   prices?:Map<string,string>
+  clashStep?:string
   visits?:ReadonlySet<string>
   move?: (id: string, lane: string) => void
 }) {
@@ -285,6 +287,8 @@ export function LaneBoard({
                   const card = event.currentTarget
                   if (card.matches(':focus-visible')) card.scrollIntoView({block:'nearest', inline:'nearest', behavior:'instant'})
                 }}
+                data-clash={clashStep===n.id || undefined}
+                aria-description={clashStep===n.id?'Invoice limit clash':undefined}
                 data-visited={visits?.has(n.id)}
                 data-kind={n.kind}
                 data-dim={layer && !(overlay ? overlay.hits.has(n.id) : tags.includes(layer as Layer))}

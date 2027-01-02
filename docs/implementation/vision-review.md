@@ -44,6 +44,17 @@ with additional changes requires the full comparison. Confirm the original
 review stays linked and the operating workflow is unchanged. A proposal is a local design. It supplies
 no evidence about performance after deployment.
 
+For the **invoice limit** check (#223), select a company workflow with a
+single tolerance link to its price decision. Compare the highlighted room,
+both source revisions and the proposed fix with screen 6. Use the hierarchy
+and workflow by keyboard. A 1% design with the 2% workflow must block draft
+creation. Review the route for the $101.50 example before saving. Cancel
+first, then save, reopen and verify the new local revision still needs
+review. The other company and any deployed workflow must remain unchanged.
+Check an ambiguous link and a missing link separately. Neither proves a
+match. Only explicit links govern deployment under AD-0053. Cross-company
+access (screen 17) requires a separate check.
+
 ## Questions for reviewers
 
 - Can a functional owner find the company, process or object in the explorer, navigate by business area or object type and return to the same selection? Does the canvas remain central? Are the same tasks available by keyboard and without WebGL?

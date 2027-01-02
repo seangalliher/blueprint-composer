@@ -15,12 +15,13 @@ export function ProcessStages({scope,stage,change}:{scope:'Company'|'Business ar
   </div>
 }
 
-export function ProcessLifecycle({stage,process:p,design,company,blocked,open,simulate,build}:{
+export function ProcessLifecycle({stage,process:p,design,company,blocked,policyBlocked,open,simulate,build}:{
   stage:Stage
   process:ManagedProcess
   design:Blueprint
   company:string
   blocked:boolean
+  policyBlocked?:boolean
   open:(p:ManagedProcess,tab:'Overview'|'Blueprint'|'Workflows'|'Agents'|'Outcomes',step?:string)=>void
   simulate:ReactNode
   build:()=>void
@@ -43,10 +44,10 @@ export function ProcessLifecycle({stage,process:p,design,company,blocked,open,si
       <div className="pf-actions">{simulate}</div>
     </>}
     {stage==='Build' && <>
-      <p>Prepare a workflow from blueprint v{design.version}. Check connections and approvals before deploying.</p>
+      {!policyBlocked && <p>Prepare a workflow from blueprint v{design.version}. Check connections and approvals before deploying.</p>}
       {!design.nodes.length ? <p>Add steps to the blueprint first.</p> : blocked && <p>Resolve the pending workspace check before building.</p>}
       <div className="pf-actions">
-        <button className="pf-primary" disabled={blocked || !design.nodes.length} onClick={build}>Create workflow</button>
+        <button className="pf-primary" disabled={blocked || policyBlocked || !design.nodes.length} onClick={build}>Create workflow</button>
         <button onClick={()=>open(p,'Workflows')}>Workflows</button>
       </div>
     </>}

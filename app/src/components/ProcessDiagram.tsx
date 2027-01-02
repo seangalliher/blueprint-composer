@@ -9,6 +9,7 @@ import { KindIcon, nodeKinds } from '../ui/Controls'
 import { LayerContext, type Trail } from './MapLayers'
 
 type Props = Context & {
+  clashStep?:string
   blueprint: Blueprint
   save?: SaveDesign
   scope?: string
@@ -22,7 +23,7 @@ export function ProcessDiagram(props: Props) {
     </LayerContext.Provider>
   )
 }
-function Diagram({ trail, blueprint, save, scope = '', workspace, ...context }: Props) {
+function Diagram({ trail, blueprint, clashStep, save, scope = '', workspace, ...context }: Props) {
   const [lanes, toggle] = useState(!trail?.flow)
   function showLanes(value: boolean) {
     toggle(value)
@@ -56,12 +57,12 @@ function Diagram({ trail, blueprint, save, scope = '', workspace, ...context }: 
   const canvas = (
     <>
       {lanes ? (
-        <LaneBoard {...context} blueprint={blueprint} selected={step.id} select={select} />
+        <LaneBoard {...context} clashStep={clashStep} blueprint={blueprint} selected={step.id} select={select} />
       ) : (
         <div className="studio map-flow">
           <div className="studio-stage">
             <div>
-              <BlueprintCanvas embedded studio blueprint={blueprint} selectedId={step.id} onSelect={select} />
+              <BlueprintCanvas clashStep={clashStep} embedded studio blueprint={blueprint} selectedId={step.id} onSelect={select} />
             </div>
           </div>
         </div>

@@ -15,7 +15,7 @@ function Bay({room,level,badge,drawing,active,turned,choose,compact}:{
   compact?:boolean
   room:Space; level:number; badge?:string; drawing:boolean; active:boolean; turned:boolean; choose:()=>void
 }) {
-  const face=active?'var(--pbc-link)':'var(--pbc-surface)'
+  const face=room.clash?'var(--pbc-danger)':active?'var(--pbc-link)':'var(--pbc-surface)'
   const ink=active?'var(--pbc-surface)':'var(--pbc-link)'
   const point=(x:number,y:number,z:number)=>[126+(turned?y-x:x-y)*1.11,48+(x+y)*.48-z]
   function block(x:number,y:number,z:number,w:number,d:number,h:number,color:string) {
@@ -29,7 +29,7 @@ function Bay({room,level,badge,drawing,active,turned,choose,compact}:{
     </g>
   }
   const {agents,revision,number}=room
-  return <button onClick={choose} aria-pressed={active}>
+  return <button onClick={choose} data-clash={room.clash} aria-pressed={active}>
     {drawing && <svg viewBox="0 0 252 160" aria-hidden="true" stroke="currentColor" strokeWidth=".8" strokeLinejoin="round">
       {block(0,0,-7,100,100,7,face)}
       {block(0,0,0,100,3,38,'var(--pbc-accent-soft)')}
@@ -84,8 +84,9 @@ function Transfer({leg,d}:{leg:Leg;d:string}){
   return <circle className="route-transfer" ref={dot} r="8" data-paused-fraction={leg.since===undefined?leg.elapsed/leg.duration:undefined}/>
 }
 
-export function CompanyCutaway({period,operating,compact,showPlanned,company,angles,overlay,counts,routes,leg,shared,area,highlight,focusAreas,areas,local,visible,designs,selected,select,inspect}:{
+export function CompanyCutaway({clash,period,operating,compact,showPlanned,company,angles,overlay,counts,routes,leg,shared,area,highlight,focusAreas,areas,local,visible,designs,selected,select,inspect}:{
   compact?:boolean
+  clash?:string
   period?:{missed:boolean;end:string}
   operating?:{summit?:boolean; missed?:boolean; waiting?:number; room?:string; follow?:()=>void}
   showPlanned?:boolean
@@ -116,7 +117,8 @@ export function CompanyCutaway({period,operating,compact,showPlanned,company,ang
   const scene=useRef<SceneHandle | undefined>(undefined)
   const floors=useMemo(()=>companyFloors(areas,local,new Set(visible.map(r=>r.id)),designs)
     .filter(f=>focusAreas?focusAreas.includes(f.name):!area || f.name===area)
-    .map(f=>focusAreas?{...f,highlighted:true}:f),[area,focusAreas,areas,local,visible,designs])
+    .map(f=>focusAreas?{...f,highlighted:true}:clash?{...f,rooms:f.rooms.map(room=>room.id===clash?{...room,clash:true}:room)}:f),
+  [area,focusAreas,areas,local,visible,designs,clash])
   const [isolation,isolate]=useState('')
   const addresses=new Map(floors.flatMap(f=>f.rooms.filter(r=>r.matched).map(r=>
     [r.id,'Floor '+f.level+' · Room '+r.number+' · '+r.name] as const)))
@@ -195,7 +197,8 @@ export function CompanyCutaway({period,operating,compact,showPlanned,company,ang
   const center=pins.reduce((a,p)=>({x:a.x+p.x/pins.length,y:a.y+p.y/pins.length}),{x:0,y:0})
   const verdict=period && (period.missed?'Target missed':'Target met')
   const reviewed=period && selected && rooms.has(selected) && anchors.find(point=>point.id===selected)
-  const badge=(id:string)=>id===selected && verdict ? verdict : counts.has(id)?name+' · '+counts.get(id):undefined
+  const conflict=clash && rooms.has(clash) && anchors.find(point=>point.id===clash)
+  const badge=(id:string)=>id===clash?'Invoice limit clash':id===selected && verdict ? verdict : counts.has(id)?name+' · '+counts.get(id):undefined
   const queued=operating?.room && anchors.find(point=>point.id===operating.room)
   return <div className="company-cutaway" data-operating={!!operating} data-scene={mode} data-large={large && model}>
     <div className="pf-between"><small>Floor = business area · Room = business process</small>
@@ -221,6 +224,9 @@ export function CompanyCutaway({period,operating,compact,showPlanned,company,ang
       <button className="op-queue" onClick={operating.follow}><Clock/>{operating.room} · {operating.waiting} waiting for approval</button>}
     <div className="scene-window" hidden={!model}>
       <canvas ref={canvas} aria-hidden="true"/>
+      {model && conflict && <span className="clash-pin" style={{left:conflict.x,top:conflict.y}}>
+        <CircleAlert aria-hidden="true"/>Invoice limit clash
+      </span>}
       {model && reviewed && period && <span className="reviewed-room" data-missed={period.missed}
         style={{left:reviewed.x,top:reviewed.y}} aria-hidden="true">
         {period.missed?<CircleAlert/>:<CircleCheck/>}{verdict}

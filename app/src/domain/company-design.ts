@@ -264,21 +264,24 @@ export function entityConflicts(d: Partial<Design>, peers: PeerTarget[] = []) {
     gaps.push('This legal entity code is shared. Specify the environment for each company in Core setup.')
   return gaps
 }
-type PolicyProcess = { id:string; blueprint:string; revision:number; steps:{id:string;label:string}[]; priceRule?:number }
+type PolicyProcess = { id:string; blueprint:string; revision:number; steps:{id:string;label:string;kind?:string}[]; priceRule?:number }
 
 export function checkPriceRule(process:PolicyProcess, draft:Partial<Design>) {
   if (!process.priceRule || draft.environment!=='Dynamics 365') return
   const links = draft.requirements?.filter(link=>link.process===process.id && link.setting==='tolerance') ?? []
   const linked = links.length>0
   const outdated = links.some(link=>!currentStep([process],link))
+  const currentInvoiceStep=!outdated && links.length===1 && links[0].step==='step-4' &&
+    process.steps.some(step=>step.id==='step-4' && step.kind==='decision')
+  const ambiguous=linked && !currentInvoiceStep
   const points = tolerancePoints(draft.core?.tolerance ?? '')
   const mismatch = points!==process.priceRule*100
   const message = outdated ? 'Refresh the invoice tolerance link to the current blueprint step.'
+    : ambiguous ? 'Link the invoice tolerance once to the price decision in this workflow.'
     : points===undefined ? 'The company percentage is missing or needs manual interpretation.'
     : mismatch ? 'Company design '+points/100+'% and adopted workflow '+process.priceRule+'% differ.'
     : 'The company and workflow percentages match at '+process.priceRule+'%.'
-  return {linked,blocked:linked && (outdated || mismatch),message,points,
-    currentInvoiceStep:!outdated && links.length===1 && links[0].step==='step-4'}
+  return {linked,blocked:linked && (ambiguous || mismatch),message,points,currentInvoiceStep}
 }
 
 export function issues(
