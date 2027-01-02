@@ -20,7 +20,8 @@ export function companyRecord(scope:CreationScope,profile:unknown){
   return fields
 }
 // Local diagnostics only. Never persist service text, field names or error details.
-const creationFailure=z.enum(['timeout','transport','protocol','tool','response','success','count','errors','citations','session','metadata','scope','receipt'])
+const creationFailure=z.enum(['timeout','transport','protocol','tool','response','success','count','errors','citations','session','metadata','scope','receipt',
+  'ledgerOpen','ledgerCheck','ledgerLookup','ledgerSelect','ledgerSave'])
 export type CreationFailure=z.infer<typeof creationFailure>
 export const attempt=z.strictObject({
   selection:creationScope,host:z.string().min(1),tenant:z.guid(),started:z.iso.datetime(),
