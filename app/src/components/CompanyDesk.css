@@ -17,6 +17,11 @@
 .enterprise-desk .desk-bar .desk-actions{grid-column:3}
 .pf .enterprise-desk .model-line button[data-model-item*=":"]:has(small):not(.modal *){display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
 .pf .enterprise-desk .model-line small{white-space:normal}
+.pf .enterprise-desk .model-line button:is([data-model-item^="type:"],[data-model-item^="object:"]):has(small):not(.modal *){grid-template-columns:18px minmax(0,1fr) auto;column-gap:5px}
+.pf .enterprise-desk .model-line button:is([data-model-item^="type:"],[data-model-item^="object:"]) svg{display:block;color:var(--pbc-link)}
+.pf .enterprise-desk .model-line button[data-model-item^="object:"] small{grid-column:2/-1;margin-left:0;text-align:left}
+.enterprise-inventory>button strong:has(svg){display:flex;align-items:center;gap:8px}
+.enterprise-inventory>button strong svg{flex:none;width:18px;color:var(--pbc-link)}
 .enterprise-desk .desk-overview p{overflow-wrap:anywhere}
 .pf .enterprise-desk .enterprise-inventory>button[aria-pressed=true]:not(.modal *){background:var(--pbc-accent-soft)}
 

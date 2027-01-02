@@ -799,6 +799,45 @@ try {
   await button('Enterprise structure').click()
   await expect(page.locator('.ownership-canvas')).toBeVisible()
   await expect(item('enterprise')).toHaveAttribute('aria-current','true')
+  // Enterprise entries use the same five typed branches as a company.
+  const inventory=page.locator('.enterprise-inventory')
+  const enterpriseTree=page.getByRole('group',{name:'Enterprise views'})
+  for(const [parent,title,groups] of [
+    ['participants','People and agents',[['People','People'],['Agents','AI agents']]],
+    ['tools','Workflows, apps and skills',[['Workflows','Workflows'],['Apps','Apps'],['Skills','Skills']]],
+  ]){
+    await enterpriseTree.getByRole('button',{name:'Expand '+title,exact:true}).click()
+    await item(parent).click()
+    await expect(inventory.getByRole('button')).toHaveCount(groups.length)
+    const branch=item(parent).locator('../..')
+    await expect(branch.locator(':scope > div[id] > .model-branch > .model-line [data-model-item] span')).toHaveText(groups.map(([,name])=>name))
+    for(const [key,name] of groups){
+      const group=item('type:'+key)
+      await expect(group.locator('svg')).toBeVisible()
+      await group.click()
+      await expect(group).toHaveAttribute('aria-current','true')
+      await expect(page.locator('.desk-path')).toContainText(title)
+      await expect(page.locator('.desk-overview h2')).toHaveText(name)
+      const count=Number(await group.locator('small').textContent())
+      await expect(inventory.getByRole('button')).toHaveCount(count)
+      if(!count)continue
+      await inventory.getByRole('button').first().click()
+      const chosen=enterpriseTree.locator('[data-model-item^="object:"][aria-current=true]')
+      await expect(chosen.locator('svg')).toBeVisible()
+      await expect(page.locator('.desk-overview h2')).toHaveText(await chosen.locator('span').textContent())
+      await expect(inventory.locator('[aria-pressed=true]')).toContainText(name+' · ')
+      await expect(button('Open in North Manufacturing')).toBeVisible()
+      await enterpriseTree.getByRole('button',{name:'Collapse '+name,exact:true}).click()
+      await group.click()
+    }
+  }
+  await field('Find in enterprise').fill('North Manufacturing finance')
+  await expect(item('type:People')).toBeVisible()
+  await enterpriseTree.locator('[data-model-item^="object:"]').filter({hasText:'North Manufacturing finance'}).first().click()
+  await expect(page.locator('.desk-path')).toContainText('People and agents')
+  await expect(field('Find in enterprise')).toHaveValue('')
+  await shot('Enterprise-object-groups')
+  await item('enterprise').click()
   // The open company is a subsidiary. Saving ownership must update both views immediately.
   await button('Company structure').click()
   const ownershipEditor=page.getByRole('dialog',{name:'Company structure'})
