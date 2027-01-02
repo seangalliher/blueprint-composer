@@ -59,6 +59,32 @@ describe('one-use Finance session',()=>{
     expect(references).toHaveBeenCalledTimes(2)
     expect(lookup).not.toHaveBeenCalled()
   })
+  it.each([
+    [1,'starting the connection (HTTP 403)'],
+    [2,'checking the read tool definition'],
+    [3,'checking the result format for Legal entity'],
+    [4,'validating the returned key for Company ledger'],
+  ] as const)('identifies a stopped prerequisite at RPC %i without exposing the response',async(fail,expected)=>{
+    const calls:number[]=[]
+    const send:typeof fetch=async(url,options)=>{
+      const {id}=JSON.parse(String(options?.body))
+      calls.push(id??0)
+      if(id===1 && fail===1)return new Response('private details',{status:403})
+      if(id===2 && fail===2)return transport([],false,false).send(url,options)
+      if(id===3 && fail===3)return transport([],false,true,{private:'private details'}).send(url,options)
+      return transport(id===4?[{LegalEntityId:'private details'}]:[]).send(url,options)
+    }
+    const {run,start}=fixture(account,(t,s,k,a,v)=>readPrerequisites(t,s,k,a,v,send))
+    const id=await start()
+    const review=await run({action:'status',id})
+    if(review.state!=='confirm')throw Error()
+    const request={action:'prerequisites',id,confirmation:review.confirmation}
+    const result=await run(request)
+    expect(result).toEqual({state:'stopped',reason:expect.stringContaining(expected)})
+    expect(JSON.stringify(result)).not.toMatch(/private|test-secret|NW02|SELECT|observed/i)
+    expect((await run(request)).state).toBe('stopped')
+    expect(calls).toEqual([1,0,2,3,4].slice(0,fail===1?1:fail+1))
+  })
   it('stops on timeout without retrying or reporting invisible keys',async()=>{
     const send=vi.fn(async()=>{throw new DOMException('private error','TimeoutError')})
     const {run,start}=fixture(account,(t,s,k,a,v)=>readPrerequisites(t,s,k,a,v,send))
@@ -175,6 +201,57 @@ describe('simulated ERP MCP',()=>{
     let checks=0
     await expect(run(()=>++checks<3)).rejects.toThrow()
     expect(calls).toHaveLength(6)
+  })
+  it.each([true,false])('discards optional query citations without turning links into observations, stream %s',async streaming=>{
+    const link={Url:'https://example.invalid/private',Label:'Private link'}
+    const calls:string[]=[]
+    const reader:typeof fetch=async(url,options)=>{
+      const {id,method}=JSON.parse(String(options?.body))
+      calls.push(method)
+      const Value=[[],[],[{CurrencyCode:'USD'}],[{CalendarId:'Fiscal'}],[{ChartOfAccounts:'Shared'}]][id-3]
+      return transport([],streaming,true,{Result:{Value,DeepLinks:id===4?[]:[link]}}).send(url,options)
+    }
+    const result=await readPrerequisites(target,scope,'test',new AbortController().signal,()=>true,reader)
+    expect(result).toEqual({companyVisible:false,ledgerVisible:false,currency:true,calendar:true,ledger:true})
+    expect(calls.filter(method=>method==='tools/call')).toHaveLength(5)
+    // The separately reviewed direct lookup contract is unchanged.
+    await expect(transport([],streaming,true,{Result:{Value:[],DeepLinks:[link]}}).run()).rejects.toThrow()
+  })
+  it('keeps strict prerequisite rows and rejects ambiguous or unsupported metadata',async()=>{
+    const link={Url:'https://example.invalid/private',Label:'Private link'}
+    const Result={Value:[],DeepLinks:[link]}
+    for(const value of [
+      {...Result,NextLink:'private'}, {...Result,DeepLinks:[{...link,extra:true}]},
+      {...Result,DeepLinks:[link,link]}, {...Result,DeepLinks:null}, {DeepLinks:[link]},
+      {...Result,Value:[{LegalEntityId:'OTHER'}]}, {...Result,Value:[{},{}]},
+    ]){
+      const {send,requests}=transport([],false,true,{Result:value})
+      const run=readPrerequisites(target,scope,'test',new AbortController().signal,()=>true,send)
+      await expect(run).rejects.toThrow(/for Legal entity\. .*No prerequisites were verified/)
+      await expect(run).rejects.not.toThrow(/private|OTHER/i)
+      expect(requests.filter(method=>method==='tools/call')).toHaveLength(1)
+    }
+  })
+  it.each([
+    ['private text','not valid JSON'],
+    ['[]','Unexpected response type'],
+    ['{"private":true}','Missing or invalid result object. Unexpected response fields'],
+    ['{"Result":{"Value":[]},"Success":false}','Unconfirmed success flag'],
+    ['{"Result":{"Value":"private"}}','Missing or invalid row list'],
+    ['{"Result":{"Value":[],"private":1}}','Unexpected result fields'],
+    ['{"Result":{"Value":[{},{}]}}','Multiple rows'],
+    ['{"Result":{"Value":[],"DeepLinks":[{"Url":"private"}]}}','Unsupported citation format'],
+  ])('explains malformed result %# without forwarding data or querying the next key',async(text,reason)=>{
+    const {send,requests}=transport([])
+    const reader:typeof fetch=async(url,options)=>{
+      const {id}=JSON.parse(String(options?.body))
+      if(id!==3)return send(url,options)
+      return Response.json({id,jsonrpc:'2.0',result:{content:[{type:'text',text}]}})
+    }
+    const run=readPrerequisites(target,scope,'test',new AbortController().signal,()=>true,reader)
+    await expect(run).rejects.toThrow(reason)
+    await expect(run).rejects.not.toThrow(/private|NW02|SELECT|https:/i)
+    expect(requests).toEqual(['initialize','notifications/initialized','tools/list'])
   })
   it('rejects wrong targets, unsafe keys and mismatched records',async()=>{
     const {requests,send}=transport([{LegalEntityId:'NW03'}])

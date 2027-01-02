@@ -13,6 +13,7 @@ import { illustrative } from '../src/domain/process-comparison.js'
 import { seedScenario } from '../src/domain/recovery.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { extractLocalBlueprint, updateBlueprintPersistence, updateProcessNode } from '../src/ui/workbench.js'
+import * as finance from './erp-mcp.js'
 import { createApp, type AppRuntime } from './app.js'
 import type { BlueprintGenerator } from './generator.js'
 import { probeStudioDraftAccess, StudioDraftTarget, type StudioAuthor } from './studio-author.js'
@@ -78,6 +79,27 @@ describe('local Express API', () => {
     })
     return { runtime, server, send }
   }
+
+  it('keeps a single slow Finance prerequisite response open past the desktop idle limit', async () => {
+    const check = vi.fn(async () => {
+      await new Promise(resolve => setTimeout(resolve, 350))
+      return { state:'references' as const, observed:{ companyVisible:false, ledgerVisible:false, currency:true, calendar:true, ledger:true }, checkedAt:new Date().toISOString() }
+    })
+    const session = vi.spyOn(finance, 'erpSession').mockReturnValueOnce(check)
+    try {
+      const { server, send, runtime } = await startTestBackend()
+      server.setTimeout(100, socket => socket.destroy())
+      const origin = 'http://127.0.0.1:' + runtime.configuration.port
+      const result = await send('/api/erp-mcp', 'POST', { action:'prerequisites' }, { Origin:origin })
+      expect(result.status).toBe(200)
+      expect(result.data).toMatchObject({ state:'references', observed:{ currency:true } })
+      expect(result.headers['cache-control']).toBe('no-store')
+      expect(check).toHaveBeenCalledTimes(1)
+      expect(server.timeout).toBe(100)
+    } finally {
+      session.mockRestore()
+    }
+  })
 
   it('rejects attempts to pass a company key, observations or a verdict to the journal check',async()=>{
     const {send}=await startTestBackend()

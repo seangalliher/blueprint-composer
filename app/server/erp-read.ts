@@ -8,6 +8,46 @@ import { ledgerScope, prerequisites, type LedgerScope } from '../src/domain/ledg
 export class FinanceReadTimeout extends Error {}
 export class FinanceUnavailable extends Error {}
 
+// Only local labels and a small set of HTTP statuses can cross the API boundary.
+// Never include an exception, a protocol response, a query or an observed value.
+type ReadPhase = 'starting the connection' | 'confirming initialization' | 'listing tools' |
+  'checking the read tool definition' | 'sending the lookup' | 'checking the tool response' |
+  'checking the result format' | 'validating the returned key' | 'checking the saved design'
+class HttpFailure extends Error {
+  constructor(readonly status:number){super()}
+}
+// Report structural failures using fixed labels only. Zod paths, issue messages,
+// unknown property names and input values can contain business data.
+function formatProblem(error:unknown){
+  if(error instanceof SyntaxError)return 'The tool text was not valid JSON.'
+  if(!(error instanceof z.ZodError))return 'The result could not be decoded.'
+  const reasons=new Set<string>()
+  for(const {code,path} of error.issues){
+    const [outer,inner]=path
+    if(outer==='Success')reasons.add('Unconfirmed success flag')
+    else if(outer==='Result'){
+      if(inner==='Value')reasons.add(code==='too_big'?'Multiple rows':'Missing or invalid row list')
+      else if(inner==='DeepLinks')reasons.add('Unsupported citation format')
+      else reasons.add(code==='unrecognized_keys'?'Unexpected result fields':'Missing or invalid result object')
+    }else reasons.add(code==='unrecognized_keys'?'Unexpected response fields':'Unexpected response type')
+  }
+  return Array.from(reasons).join('. ')+'.'
+}
+export class PrerequisiteFailure extends Error {
+  constructor(phase:ReadPhase, label:typeof prerequisites[number][2]|undefined, error:unknown){
+    const status=error instanceof HttpFailure && [400,401,403,404,408,429,500,502,504].includes(error.status)
+      ? ' (HTTP '+error.status+')' : ''
+    const detail=phase==='checking the result format'?' '+formatProblem(error):''
+    super('Finance stopped while '+phase+(label?' for '+label:'')+status+'.'+detail+' No prerequisites were verified. No changes were submitted.')
+  }
+}
+
+// Data tools can return Result.DeepLinks even for an empty filtered list.
+// Validate only the documented metadata and discard it at this boundary.
+// A link is never evidence of a matching record and is never opened.
+const citation=z.strictObject({Url:z.string().min(1).max(16384),Label:z.string().min(1).max(1024)})
+const rowSet=z.strictObject({Value:z.array(z.unknown()).max(1)})
+const preflightRows=rowSet.extend({DeepLinks:z.array(citation).max(1).optional()})
 const tool = 'data_find_entities_sql'
 const version = '2025-06-18'
 const stringArgument = z.object({ type: z.literal('string') })
@@ -50,7 +90,7 @@ async function decode(response:Response) {
 }
 
 // Fixed protocol subset. Never follow redirects, invoke advertised alternatives or retry.
-async function openConnection(target: Registration, token:string, signal:AbortSignal, send:typeof fetch, budget=30000) {
+async function openConnection(target: Registration, token:string, signal:AbortSignal, send:typeof fetch, budget=30000, mark?:(phase:ReadPhase)=>void) {
   const {host,companyId} = registration.parse(target)
   let session: string | null = null
   const deadline = AbortSignal.any([signal,AbortSignal.timeout(budget)])
@@ -69,7 +109,11 @@ async function openConnection(target: Registration, token:string, signal:AbortSi
       throw new FinanceUnavailable()
     }
     const sid = response.headers.get('mcp-session-id')
-    if (!response.ok || (sid && id!==1 && sid!==session)) throw Error()
+    if (!response.ok) {
+      await response.body?.cancel().catch(()=>undefined)
+      throw new HttpFailure(response.status)
+    }
+    if (sid && id!==1 && sid!==session) throw Error()
     if (id===1) session=sid
     if (!id) {
       await response.body?.cancel()
@@ -81,18 +125,25 @@ async function openConnection(target: Registration, token:string, signal:AbortSi
   }
   const init = await rpc(1,'initialize',{protocolVersion:version,capabilities:{},clientInfo:{name:'blueprint-composer',version:'1.0'}})
   z.object({protocolVersion:z.literal(version),capabilities:z.object({tools:z.object({})})}).parse(init)
+  mark?.('confirming initialization')
   await rpc(0,'notifications/initialized',{})
+  mark?.('listing tools')
   const list = z.object({tools:z.array(z.object({name:z.string()}).passthrough()), nextCursor:z.never().optional()}).parse(await rpc(2,'tools/list',{}))
+  mark?.('checking the read tool definition')
   z.tuple([contract]).parse(list.tools.filter(t=>t.name===tool))
   let next=3
-  const read=async (sqlExpression:string):Promise<unknown>=>{
+  const read=async (sqlExpression:string,purpose?:'prerequisites'):Promise<unknown>=>{
+    mark?.('sending the lookup')
     const result=await rpc(next++,'tools/call',{name:tool,arguments:{companyId,sqlExpression}})
+    mark?.('checking the tool response')
     const reply=z.object({isError:z.literal(false).optional(),content:z.tuple([z.object({type:z.literal('text'),text:z.string()})])}).parse(result)
+    mark?.('checking the result format')
     const data=z.strictObject({
-      Result:z.strictObject({Value:z.array(z.unknown()).max(1)}),
+      Result:purpose==='prerequisites'?preflightRows:rowSet,
       Success:z.literal(true).optional(),
     }).parse(JSON.parse(reply.content[0].text))
     deadline.throwIfAborted()
+    mark?.('validating the returned key')
     return data.Result.Value
   }
   return {read,list,rpc,deadline,next:()=>next++}
@@ -118,21 +169,28 @@ export async function readPrerequisites(target:Registration, selection:LedgerSco
   }
   guard()
   // One bounded session for all five reads, below the desktop request limit.
+  let phase:ReadPhase='starting the connection'
+  let label:typeof prerequisites[number][2]|undefined
   try {
-    const {read}=await openConnection(target,token,signal,send,90000)
+    const {read}=await openConnection(target,token,signal,send,90000,value=>{phase=value})
     const results={companyVisible:false,ledgerVisible:false,currency:false,calendar:false,ledger:false}
-    for(const [,key,,table,column,field] of prerequisites){
+    for(const [,key,name,table,column,field] of prerequisites){
+      phase='checking the saved design'
+      label=name
       guard()
       const value=scope[field]
       const rows=z.array(z.strictObject({[column]:z.literal(value)})).max(1).parse(
-        await read("SELECT TOP 2 "+column+" FROM "+table+" WHERE "+column+" = '"+value+"'"))
+        await read("SELECT TOP 2 "+column+" FROM "+table+" WHERE "+column+" = '"+value+"'",'prerequisites'))
       results[key]=rows.length===1
     }
+    phase='checking the saved design'
+    label=undefined
     guard()
     return results
   } catch(error) {
     if(!signal.aborted && error instanceof DOMException && error.name==='TimeoutError')throw new FinanceReadTimeout()
-    throw error
+    if(signal.aborted || error instanceof FinanceUnavailable)throw error
+    throw new PrerequisiteFailure(phase,label,error)
   }
 }
 

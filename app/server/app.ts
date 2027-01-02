@@ -562,6 +562,9 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
       res.sendStatus(403)
       return
     }
+    // The one-shot prerequisite read can take 90s. Keep its response alive
+    // past the desktop server's 15s idle limit without extending sign-in.
+    if (req.body?.action === 'prerequisites') req.socket.setTimeout(120_000)
     res.json(await financeCheck(req.body))
   })
 
