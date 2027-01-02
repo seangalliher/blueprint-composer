@@ -2,14 +2,14 @@ import {
   AmbientLight, BoxGeometry, Color, DirectionalLight, InstancedMesh, Matrix4, MeshStandardMaterial,
   OrthographicCamera, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three'
-import { Box3, DoubleSide, Group, Mesh, Texture, TextureLoader, type Material } from 'three'
+import { MeshBasicMaterial, Box3, DoubleSide, Group, Mesh, Texture, TextureLoader, type Material } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { roomCenters, type Floor } from './company-floors'
 
 export type Anchor={id:string;x:number;y:number}
 type Part = { position:Vector3; size:Vector3; color:Color; id?:string }
 export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, hint:(text:string)=>void, showFloors:(ready:boolean)=>void, project:(points:Anchor[])=>void,
-  initialAngle:number|undefined,turned:(angle:number)=>void) {
+  initialAngle:number|undefined,turned:(angle:number)=>void, summit=false) {
   const renderer=new WebGLRenderer({canvas,antialias:true,alpha:true})
   const scene=new Scene()
   const camera=new OrthographicCamera(-1,1,1,-1,.1,150)
@@ -24,6 +24,11 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
   const names=new Map<string,string>()
   let angle=initialAngle??-.39, span=1, height=1, elevation=14
   const garden=new Group()
+  const rim=new MeshBasicMaterial()
+  const tint=new MeshBasicMaterial({transparent:true,opacity:.32,depthWrite:false})
+  const zone=new Mesh(cube,tint)
+  const stripe=new Mesh(cube,rim)
+  for(const mesh of [zone,stripe])mesh.raycast=()=>{}
   function draw(){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w || !h || renderer.getContext().isContextLost()) return
@@ -73,6 +78,53 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
     loader.loadAsync(new URL('./summit.glb',import.meta.url).href).then(({scene:root})=>{
       if(disposed || ![0,1,2].every(i=>root.getObjectByName('Storey'+i)))return release(root)
       asset=root
+      if(summit){
+        // The pinned illustration already contains a roof, landscaping and two rooms per level.
+        // Keep the original geometry and its shared materials intact for this view.
+        root.position.y=-5.55
+        for(let i=0;i<3;i++){
+          const services=root.getObjectByName('Mechanical'+i)
+          if(services)services.visible=false
+          const level=root.getObjectByName('Storey'+i)!
+          level.position.y=3.72*i
+          level.traverse(node=>{
+            if(!(node instanceof Mesh))return
+            node.userData.level=i
+            if(node.material.transparent)node.material.depthWrite=false
+            if(node.name.startsWith('Glass'))node.material.side=DoubleSide
+          })
+        }
+        // Keep the analyst at the front of the payables room when the view turns.
+        const styles=getComputedStyle(canvas)
+        const finish=(name:string)=>new MeshStandardMaterial({color:styles.getPropertyValue('--pbc-operate-'+name).trim()})
+        const shell=finish('white'), visor=finish('ink'), light=finish('mint')
+        const analyst=new Group()
+        analyst.position.set(2.25,0,3.1)
+        function part(material:Material,round:boolean,x:number,y:number,z:number,w:number,h:number,d:number){
+          const mesh=new Mesh(round?new SphereGeometry(.5,24,18):new BoxGeometry(),material)
+          mesh.scale.set(w,h,d)
+          mesh.position.set(x,y,z)
+          mesh.userData.level=1
+          analyst.add(mesh)
+        }
+        part(light,true,0,.06,0,1.6,.1,1.6)
+        part(visor,true,0,.15,0,1.1,.34,1.1)
+        part(shell,true,0,.65,0,.77,1.02,.68)
+        part(shell,false,0,1.34,0,.96,.7,.6)
+        part(visor,false,0,1.34,.31,.87,.5,.04)
+        for(const side of [-1,1]){
+          part(light,false,side*.18,1.34,.34,.09,.22,.04)
+          part(shell,true,side*.47,.82,0,.19,.36,.21)
+        }
+        root.getObjectByName('Storey1')!.add(analyst)
+        for(const i of [0,1,2]){
+          const strip=root.getObjectByName('Digital'+i)
+          if(strip)strip.visible=false
+        }
+        sun.position.set(-6,17,10)
+        if(latest)update(latest.floors,latest.selected,latest.separate)
+        return
+      }
       root.traverse(node=>{
         if(!(node instanceof Mesh))return
         // Cut away the ceiling in the bundled storeys, including its hit surface.
@@ -120,11 +172,40 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
     clear()
     latest={floors,selected,separate}
     if(!requested)load()
-    const furnished=interiors.length===3
+    const furnished=summit?!!asset:interiors.length===3
     showFloors(furnished)
     canvas.dataset.interiors=furnished?'summit':'rooms'
     const css=getComputedStyle(canvas)
     const token=(name:string)=>new Color(css.getPropertyValue('--pbc-'+name).trim())
+    if(summit && asset){
+      canvas.dataset.layout='assembled'
+      span=15.1
+      height=14.65
+      elevation=6.5
+      building.add(asset)
+      for(const [i,floor] of floors.entries()){
+        const y=3.72*i-5.55
+        for(const [j,room] of floor.rooms.entries()){
+          const x=j?2.9:-2.9
+          names.set(room.id,floor.name+' / '+room.name)
+          anchors.set(room.id,new Vector3(x,y+1.75,1.65))
+          if(room.id===selected){
+            tint.color.copy(token(i===1 && j===1?'operate-focus':'operate-mint'))
+            zone.scale.set(5.75,.024,7.5)
+            zone.position.set(x,y+.04,0)
+            building.add(zone)
+          }
+        }
+        if(floor.name==='Finance'){
+          rim.color.copy(token('operate-amber'))
+          stripe.position.set(0,y-.13,4.06)
+          stripe.scale.set(12.05,.095,.08)
+          building.add(stripe)
+        }
+      }
+      draw()
+      return
+    }
     const shell=token('border'),paper=token('surface'),steel=token('border-strong'),ink=token('text')
     const teal=token('link'),gold=token('mark'),glass=token('wire'),green=token('mint')
     const dark=token('drawing'),leaf=token('success'),frame=token('rail-ink')
@@ -263,6 +344,10 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
     const hit=ray.intersectObjects([building,...batches.keys()],true)[0]
     if(!hit)return
     if(hit.object instanceof InstancedMesh)return batches.get(hit.object)?.[hit.instanceId!]?.id
+    if(summit && asset){
+      const level=latest?.floors[hit.object.userData.level]
+      return level?.rooms[hit.point.x>0?1:0]?.id
+    }
     return hit.object.userData.roomId as string|undefined
   }
   let drag:{x:number;y:number;angle:number;pointer:number;moved:boolean}|undefined
@@ -299,6 +384,8 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
     observer.disconnect()
     canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointerleave=null
     clear()
+    tint.dispose()
+    rim.dispose()
     material.dispose()
     cube.dispose()
     ball.dispose()
