@@ -106,6 +106,9 @@ export function Portfolio() {
   }>()
   const [modelSelection,setModelSelection]=useState({term:'',processId:''})
   const [plans,setPlans]=useState<Strategy[]>(()=>sample?[exampleStrategy(data.processes.find(p=>p.id===invoiceId)!,data.blueprints.find(b=>b.id===example)!)]:[])
+  const [homeQuery,findCompany]=useState('')
+  const [homeList,setHomeList]=useState(false)
+  const [recentCompany,rememberCompany]=useState<string>()
   const [homeScope,scopeTo]=useState('enterprise')
   const [homeGroups,setGroups]=useState<import('../domain/home-scope').HomeGroup[]>([])
   const [directory,setDirectory] = useState<Directory>({companies:[],adoptions:[]})
@@ -182,8 +185,12 @@ export function Portfolio() {
   const selectedId = page==='Home' && view.layer==='Processes' ? view.homeProcess : page==='Processes' ? id : ''
   const selectedCopy = !sample && ready && !view.homeLibrary && !view.returning && view.company
     ? directory.adoptions.find(a=>a.processId===selectedId && a.companyId===view.company) : undefined
-  const locationKey = selectedCopy && JSON.stringify({company:selectedCopy.companyId, process:selectedCopy.processId, blueprint:selectedCopy.blueprintId})
-  function keep(selection:Place|null) {
+  const openedCompany=!sample && ready && page==='Home' && !view.homeLibrary && !view.returning &&
+    directory.companies.some(c=>c.id===view.company) ? view.company : undefined
+  const locationKey = selectedCopy
+    ? JSON.stringify({company:selectedCopy.companyId, process:selectedCopy.processId, blueprint:selectedCopy.blueprintId})
+    : openedCompany && JSON.stringify({company:openedCompany})
+  function keep(selection:Place|{company:string}|null) {
     const pending=writes.current.then(async()=>{
       await requestJson('/api/recent-design',{method:'POST',body:JSON.stringify({selection})})
     })
@@ -194,24 +201,29 @@ export function Portfolio() {
     if(sample)return
     let active=true
     const pending=writes.current
-    void requestJson<{selection:Place|null}>('/api/recent-design').then(({selection})=>{
-      if(active && pending===writes.current && selection)rememberProcess(selection)
+    void requestJson<{selection:Place|null;company?:string}>('/api/recent-design').then(({selection,company})=>{
+      if(active && pending===writes.current) {
+        rememberProcess(selection??undefined)
+        rememberCompany(company)
+      }
     }).catch(()=>{})
     return ()=>{active=false}
   },[sample])
   useEffect(()=>{
     if(!locationKey)return
-    const selection:Place=JSON.parse(locationKey)
+    const selection:Place|{company:string}=JSON.parse(locationKey)
     void keep(selection).then(()=>{
       recentWarning(false)
-      rememberProcess(selection)
+      rememberCompany(selection.company)
+      if('process' in selection)rememberProcess(selection)
     }).catch(()=>{
-      rememberProcess(selection)
+      rememberCompany(selection.company)
+      if('process' in selection)rememberProcess(selection)
       recentWarning(true)
     })
   },[locationKey])
   function forgetDesign() {
-    void keep(null).then(()=>{rememberProcess(undefined);recentWarning(false)}).catch(()=>recentWarning(true))
+    void keep(null).then(()=>{rememberProcess(undefined);rememberCompany(undefined);recentWarning(false)}).catch(()=>recentWarning(true))
   }
   const [directoryChoice,chooseDirectory]=useState<DirectoryChoice>()
   const [flatCompany,showFlat]=useState('')
@@ -873,7 +885,8 @@ export function Portfolio() {
                 <a href={workbench({process:{id:p.id,version:p.version},blueprint:{id:b.id,version:b.version},view:'decision-lab'})}>Estimate costs and value <ArrowRight/></a>
                 {score && <Suspense fallback="Opening scorecard…"><Scorecard process={p} blueprint={b} session={sessions[key]} onChange={s=>remember(old=>({...old,[key]:s}))} onClose={()=>setScore(false)}/></Suspense>}
               </article>
-            }} previewIndustry={showLibraryView} scope={homeScope} groups={homeGroups}
+            }} homeQuery={homeQuery} findCompany={findCompany} homeList={homeList} setHomeList={setHomeList} recentCompany={recentCompany}
+            previewIndustry={showLibraryView} scope={homeScope} groups={homeGroups}
             chooseScope={(scope,groups)=>{scopeTo(scope);if(groups)setGroups(groups)}} recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([deskCompany,view.homeLibrary,!!view.returning,page==='Home'||catalogRoute])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={deskCompany} library={view.homeLibrary} selection={selectedRoom}
             layer={view.layer} stage={view.stage} simulate={invoiceComparison}

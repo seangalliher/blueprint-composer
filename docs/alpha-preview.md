@@ -305,6 +305,12 @@ mismatched steps block that confirmation. Verify the draft again if the
 revision changed in Studio. Publishing here enables only a manual advisory
 workflow. The confirmation does not authorize a run or a business transaction.
 
+## Return to company models
+
+Home shows current ownership within the companies you can see in the selected scope and search. Groups filter companies independently of ownership. A jointly owned company appears once and lists its visible owners. Switch between **Hierarchy** and **List**, or search by name, entity code, group, process or owner. The same company opens from either view. Home remembers the search and view when you return in that session.
+
+**Resume model** reopens the last company even before it has a process. A recent process remains available when it belongs to the selected scope. **Forget** clears both shortcuts. The workspace saves identifiers only. Search text is kept in memory. Scope filters the view and grants no permissions.
+
 ## Review related processes
 
 Select a process with steps and choose **Workflow** to see the proposed design alongside the company tree and inspector. Switch between swimlanes and flow, or use **Expand** to inspect a larger diagram. Press Escape to return. The selected step stays with the process while you switch views. **View implementation** opens the linked workflow details. The diagram describes the design. The Finance sandbox test runs only the checks selected in Deploy.

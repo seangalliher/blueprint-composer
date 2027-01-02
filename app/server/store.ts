@@ -4009,6 +4009,12 @@ export class BlueprintStore {
     return parsed.data
   }
 
+  recentCompany() {
+    const row=this.database.prepare("SELECT value FROM metadata WHERE key='recent-company'").get()
+    const id=row?.value
+    return typeof id==='string' && this.directory().companies.some(c=>c.id===id) ? id : null
+  }
+
   recentDesign() {
     const row = this.database.prepare("SELECT value FROM metadata WHERE key='recent-design'").get()
     if (!row) return null
@@ -4019,12 +4025,21 @@ export class BlueprintStore {
 
   rememberDesign(input: unknown) {
     if (input === null) {
-      this.database.prepare("DELETE FROM metadata WHERE key='recent-design'").run()
+      this.database.prepare("DELETE FROM metadata WHERE key IN ('recent-design','recent-company')").run()
       return null
+    }
+    // A company can be opened before its first process exists. Keep the previous
+    // process shortcut separately, with the same adoption checks as before.
+    const model = z.strictObject({company:z.uuid()}).safeParse(input)
+    if (model.success) {
+      const id=model.data.company
+      if (!this.directory().companies.some(c=>c.id===id)) throw new ApiError('VERSION_CONFLICT')
+      this.database.prepare("INSERT OR REPLACE INTO metadata (key,value) VALUES ('recent-company',?)").run(id)
+      return model.data
     }
     const selection = this.homeSelection(input)
     if (!selection) throw new ApiError('VERSION_CONFLICT')
-    this.database.prepare("INSERT OR REPLACE INTO metadata (key,value) VALUES ('recent-design',?)").run(JSON.stringify(selection))
+    this.database.prepare("INSERT OR REPLACE INTO metadata (key,value) VALUES ('recent-design',?),('recent-company',?)").run(JSON.stringify(selection),selection.company)
     return selection
   }
 

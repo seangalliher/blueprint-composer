@@ -1,4 +1,5 @@
 import { ArrowUp, Settings, ChartNoAxesCombined, PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Workflow, Target, Users, Box, RefreshCw, ChevronRight, Building2, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { HomeModels } from './HomeModels'
 import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
@@ -74,9 +75,14 @@ function Building() {
   </svg>
 }
 
-export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,groups:homeGroups,chooseScope,recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,up,workspace,showLayer,phase,simulate,diagram,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:ScopeProps & {
+export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHomeList,panel,outcomes,previewIndustry,scope:homeScope,groups:homeGroups,chooseScope,recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,up,workspace,showLayer,phase,simulate,diagram,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:ScopeProps & {
   panel?:ReactNode
   outcomes:(p:ManagedProcess,b:Blueprint)=>ReactNode
+  recentCompany?:string
+  homeQuery:string
+  findCompany:(query:string)=>void
+  homeList:boolean
+  setHomeList:(list:boolean)=>void
   recent?:{company:string;process:string;blueprint:string}
   previewIndustry:(key:Starter)=>void
   forget:()=>void
@@ -200,58 +206,63 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   </section>
   if (!company && !library) {
     const scope=homeScope, groups=homeGroups
-    const query=term.trim().toLowerCase()
+    const query=homeQuery.trim().toLowerCase()
     const words=query.split(/\s+/)
     const includes=(text:string)=>words.every(w=>text.toLowerCase().includes(w))
     const included=scopeMembers(scope,companies,groups)
+    const memberships=new Map<string,string[]>()
+    if(scope==='enterprise')for(const group of groups)for(const id of group.members){
+      const names=memberships.get(id)??[]
+      names.push(group.name)
+      memberships.set(id,names)
+    }
     const entries=included.map(c=>{
       const title=companyLabel(c)
-      const identity=title+' '+(c.entity??'')
+      const labels=memberships.get(c.id)??[]
+      const identity=[title,c.entity,...labels].join(' ')
       const processes=records.filter(p=>adopted(p)?.companyId===c.id)
       const hits=query?processes.filter(p=>includes([identity,p.businessArea,p.name,p.ownerRole].join(' '))):[]
-      return {c,title,processes,hits,match:includes(identity)}
+      return {c,title,processes,hits,groups:labels,match:includes(identity)}
     })
     const last=entries.find(row=>row.c.id===recent?.company)
     const process=last?.processes.find(p=>p.id===recent?.process && p.blueprintId===recent.blueprint && adopted(p)?.blueprintId===recent.blueprint)
     const design=process && blueprints.find(b=>b.id===process.blueprintId)
+    const model=(!process || recentCompany!==last?.c.id) && entries.find(row=>row.c.id===recentCompany)
+    const resume=last && process && <>
+      <button onClick={()=>navigate(last.c.id,false,process.id)}>View in model</button>
+      {design && <button className="pf-primary" onClick={()=>open(process,'Blueprint')}>Resume blueprint <ArrowRight/></button>}
+    </>
     const found=entries.filter(e=>e.match || e.hits.length)
     const actions=<div className="pf-actions">{tools('create')}<button onClick={visit}><Compass/>Take a guided tour</button></div>
     return <div className="studio-home">
     {companies.length>0 ? <header className="home-welcome">
       <h1>Your companies</h1>
+      <HomeScope scope={scope} groups={groups} companies={companies} chooseScope={(key,next)=>{findCompany('');chooseScope(key,next)}}/>
       {actions}
     </header> :
     <CompanyGallery home preview={previewIndustry} created={company=>{refresh();navigate(company.id)}} disabled={blocked} blank={tools('create')}/>}
     {companies.length>0 && <section className="home-finder">
-      <HomeScope scope={scope} groups={groups} companies={companies} chooseScope={(key,next)=>{search('');chooseScope(key,next)}}/>
-      <label><Search/><input type="search" aria-label="Find a company or process" placeholder="Search companies, processes, areas or owners" value={term} onChange={e=>search(e.target.value)}/></label>
-      {!query && last && process && <div className="home-recent">
-        <History/>
-        <div><small>Last viewed · {last.title} / {process.businessArea}</small>
-          <strong>{process.name}</strong>
-          <span>{process.ownerRole}{design && ' · Blueprint v'+design.version}</span>
+      {!query && (model || process) && <div className="home-shortcuts">
+        <div className="home-recent">
+          <History/>
+          {model && <div><small>Continue working · Company model</small><strong>{model.title}</strong>
+            <span>{model.c.entity || 'Local model'}</span></div>}
+          {!model && last && process && <div><small>Last viewed · {last.title} / {process.businessArea}</small>
+            <strong>{process.name}</strong><span>{process.ownerRole}{design && ' · Blueprint v'+design.version}</span>
+          </div>}
+          <div className="pf-actions">
+            <button className="pf-link" title="Clear recent company and process shortcuts" onClick={forget}>Forget</button>
+            {model ? <button className="pf-primary" onClick={()=>navigate(model.c.id)}>Resume model <ArrowRight/></button> : resume}
+          </div>
         </div>
-        <div className="pf-actions">
-          <button className="pf-link" onClick={forget}>Forget</button>
-          <button onClick={()=>navigate(last.c.id,false,process.id)}>View in model</button>
-          {design && <button className="pf-primary" onClick={()=>open(process,'Blueprint')}>Resume blueprint <ArrowRight/></button>}
-        </div>
+        {model && last && process && <div className="pf-between">
+          <span>Recent process · {last.title} / {process.name} · {process.ownerRole}</span>
+          <div className="pf-actions">{resume}</div>
+        </div>}
       </div>}
       {!query && included.length>0 && <EnterpriseReports key={scope} scope={scope} count={included.length} directory={directory} records={records} navigate={navigate}/>}
       {recentError && <p role="status">Could not update the saved shortcut. Your design is unchanged.</p>}
-      <div className="pf-between"><h2>{query?'Search results':'Open a company'}</h2>
-      </div>
-      <div className="studio-paths">
-        {found.map(({c,title,processes,hits})=><section className="home-entry" key={c.id} aria-label={title}>
-          <button className="studio-company" onClick={()=>navigate(c.id)}>
-            <Building2/><span><strong>{title}</strong><small>{c.entity || 'Local model'} · {processes.length===1?'1 process':processes.length+' processes'}</small></span><ArrowRight/>
-          </button>
-          {hits.map(p=><button className="home-hit" key={p.id} onClick={()=>navigate(c.id,false,p.id)}>
-            <span><small>{p.businessArea} · {p.ownerRole}</small>{p.name}</span><ChevronRight/>
-          </button>)}
-        </section>)}
-      </div>
-      {query && <p role="status">{found.length?found.length+' '+(found.length===1?'company':'companies')+' found':'No matching companies or processes.'} <button className="pf-link" onClick={()=>search('')}>Clear search</button></p>}
+      <HomeModels entries={found} query={homeQuery} search={findCompany} list={homeList} setList={setHomeList} open={navigate}/>
     </section>}
     {!query && scope==='enterprise' && shared.length>0 && <section className="studio-next">
       <Network/><div><strong>Shared and unassigned processes</strong>
